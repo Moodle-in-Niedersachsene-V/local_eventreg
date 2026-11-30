@@ -1,0 +1,62 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_eventreg/event_details
+
+    Head of the registration page: data of the event.
+
+    Context variables required for this template:
+    * title, format, when, location, seats, hasbar, fill, deadline, price, paid, summary
+    * canmanage, manageurl
+
+    Example context (json):
+    {
+        "title": "Moodle conference", "format": "Conference", "when": "Friday, 12 March 2027, 9:00 AM",
+        "location": "Hanover", "seats": "58 of 120 seats free", "hasbar": true, "fill": 52,
+        "deadline": "26/02/27", "price": "89.50 €", "paid": true, "summary": "<p>Programme</p>",
+        "canmanage": true, "manageurl": "#"
+    }
+}}
+<div class="card local-eventreg-card{{#paid}} local-eventreg-paid{{/paid}} mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+                {{#format}}<div class="small text-muted">{{format}}</div>{{/format}}
+                <h2 class="h3">{{title}}</h2>
+            </div>
+            {{#canmanage}}
+            <div><a href="{{manageurl}}" class="btn btn-secondary">{{#str}}registrations, local_eventreg{{/str}}</a></div>
+            {{/canmanage}}
+        </div>
+        <dl class="row mb-0 mt-2">
+            <dt class="col-sm-3">{{#str}}date, local_eventreg{{/str}}</dt><dd class="col-sm-9">{{when}}</dd>
+            {{#location}}<dt class="col-sm-3">{{#str}}location, local_eventreg{{/str}}</dt><dd class="col-sm-9">{{location}}</dd>{{/location}}
+            <dt class="col-sm-3">{{#str}}seats, local_eventreg{{/str}}</dt>
+            <dd class="col-sm-9">
+                {{seats}}
+                {{#hasbar}}
+                <div class="progress mt-1" style="height: 6px; max-width: 320px;" role="progressbar" aria-label="{{seats}}" aria-valuenow="{{fill}}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar local-eventreg-bar" style="width: {{fill}}%"></div>
+                </div>
+                {{/hasbar}}
+            </dd>
+            {{#deadline}}<dt class="col-sm-3">{{#str}}regend, local_eventreg{{/str}}</dt><dd class="col-sm-9">{{deadline}}</dd>{{/deadline}}
+            <dt class="col-sm-3">{{#str}}price, local_eventreg{{/str}}</dt><dd class="col-sm-9 fw-bold">{{price}}</dd>
+        </dl>
+        {{#summary}}<div class="mt-3 border-top pt-3">{{{summary}}}</div>{{/summary}}
+    </div>
+</div>

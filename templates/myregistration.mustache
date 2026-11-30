@@ -1,0 +1,81 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_eventreg/myregistration
+
+    Own registration of the user with invoice status and self-cancellation.
+
+    Context variables required for this template:
+    * isregistered, iswaiting, position, registeredon, courseurl
+    * cancancel, cancelurl, canceluntil
+    * hasinvoice, invoicenumber, invoicepaid, invoiceurl, invoicepending
+    * certenabled, certready, certurl, sesskey
+
+    Example context (json):
+    {
+        "isregistered": true, "registeredon": "30/11/26, 10:15", "courseurl": "#",
+        "cancancel": true, "cancelurl": "#", "canceluntil": "26/02/27, 23:59",
+        "hasinvoice": true, "invoicenumber": "2026-0042", "invoicepaid": false, "invoiceurl": "#",
+        "certenabled": true, "certready": true, "certurl": "#", "sesskey": "abc"
+    }
+}}
+<div class="card mb-4">
+    <div class="card-body">
+        <h3 class="h4">{{#str}}myregistration, local_eventreg{{/str}}</h3>
+        {{#isregistered}}
+            <div class="alert alert-success">{{#pix}}i/checked, core{{/pix}}{{#str}}status:registeredon, local_eventreg, {{registeredon}}{{/str}}</div>
+        {{/isregistered}}
+        {{#iswaiting}}
+            <div class="alert alert-warning">{{#str}}status:waitlistinfo, local_eventreg, {{position}}{{/str}}</div>
+        {{/iswaiting}}
+        <ol class="list-unstyled local-eventreg-steps mb-3">
+            {{#isregistered}}
+            <li><strong>{{#str}}step:course, local_eventreg{{/str}}</strong><br>
+                <a href="{{courseurl}}">{{#str}}gotocourse, local_eventreg{{/str}}</a></li>
+            {{/isregistered}}
+            {{#hasinvoice}}
+            <li><strong>{{#str}}step:invoice, local_eventreg{{/str}}</strong><br>
+                {{#str}}invoicenumber, local_eventreg, {{invoicenumber}}{{/str}} –
+                {{#invoicepaid}}<span class="text-success">{{#str}}invoice:paid, local_eventreg{{/str}}</span>{{/invoicepaid}}
+                {{^invoicepaid}}<span>{{#str}}invoice:open, local_eventreg{{/str}}</span>{{/invoicepaid}}
+                · <a href="{{invoiceurl}}">{{#str}}invoice:download, local_eventreg{{/str}}</a></li>
+            {{/hasinvoice}}
+            {{#invoicepending}}
+            <li><strong>{{#str}}step:invoice, local_eventreg{{/str}}</strong><br>
+                {{#str}}invoice:pending, local_eventreg{{/str}}</li>
+            {{/invoicepending}}
+            {{#certenabled}}
+            <li><strong>{{#str}}step:certificate, local_eventreg{{/str}}</strong><br>
+                {{#certready}}
+                <form method="post" action="{{certurl}}" class="d-inline">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <button type="submit" class="btn btn-primary btn-sm mt-1">{{#str}}cert:downloadcertificate, local_eventreg{{/str}}</button>
+                </form>
+                {{/certready}}
+                {{^certready}}{{#str}}step:certificate_desc, local_eventreg{{/str}}{{/certready}}
+            </li>
+            {{/certenabled}}
+        </ol>
+        {{#cancancel}}
+            <a href="{{cancelurl}}" class="btn btn-outline-danger">{{#str}}cancelregistration, local_eventreg{{/str}}</a>
+            <span class="small text-muted ms-2">{{#str}}canceluntil, local_eventreg, {{canceluntil}}{{/str}}</span>
+        {{/cancancel}}
+        {{^cancancel}}
+            <p class="small text-muted mb-0">{{#str}}nocancel, local_eventreg{{/str}}</p>
+        {{/cancancel}}
+    </div>
+</div>

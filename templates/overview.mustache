@@ -1,0 +1,96 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_eventreg/overview
+
+    Overview of events for participants.
+
+    Context variables required for this template:
+    * filters - list of {label, url, active}
+    * events - list of event cards (see \local_eventreg\output\event_card::export)
+    * hasevents - whether there are events
+
+    Example context (json):
+    {
+        "filters": [{"label": "All", "url": "#", "active": true}],
+        "hasevents": true,
+        "events": [{"title": "Moodle conference", "format": "Conference", "month": "Mar", "day": "12",
+            "when": "Friday, 12 March 2027, 9:00 AM", "location": "Hanover", "seats": "58 of 120 seats free",
+            "hasbar": true, "fill": 52, "deadline": "26/02/27", "price": "89.50 €", "url": "#", "courseurl": "#",
+            "canregister": true}]
+    }
+}}
+<div class="local-eventreg-overview">
+    <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="{{#str}}filter, local_eventreg{{/str}}">
+        {{#filters}}
+            <a href="{{url}}" class="btn {{#active}}btn-primary{{/active}}{{^active}}btn-outline-secondary{{/active}} rounded-pill"{{#active}} aria-current="true"{{/active}}>{{label}}</a>
+        {{/filters}}
+    </div>
+    {{^hasevents}}
+        <div class="alert alert-info">{{#str}}noevents, local_eventreg{{/str}}</div>
+    {{/hasevents}}
+    <div class="local-eventreg-grid">
+        {{#events}}
+        <div class="card local-eventreg-card{{#paid}} local-eventreg-paid{{/paid}}">
+            <div class="card-body d-flex flex-column gap-3">
+                <div class="d-flex gap-3 align-items-start">
+                    {{#day}}
+                    <div class="local-eventreg-date text-center border rounded">
+                        <div class="local-eventreg-month">{{month}}</div>
+                        <div class="local-eventreg-day">{{day}}</div>
+                    </div>
+                    {{/day}}
+                    <div class="min-w-0">
+                        {{#format}}<div class="small text-muted">{{format}}</div>{{/format}}
+                        <h3 class="h5 mb-0">{{title}}</h3>
+                    </div>
+                </div>
+                <div class="small">
+                    <div>{{when}}</div>
+                    {{#location}}<div>{{location}}</div>{{/location}}
+                </div>
+                <div>
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>{{seats}}</span>
+                        {{#deadline}}<span>{{#str}}deadline, local_eventreg, {{deadline}}{{/str}}</span>{{/deadline}}
+                    </div>
+                    {{#hasbar}}
+                    <div class="progress" style="height: 6px;" role="progressbar" aria-label="{{seats}}" aria-valuenow="{{fill}}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar local-eventreg-bar" style="width: {{fill}}%"></div>
+                    </div>
+                    {{/hasbar}}
+                </div>
+                <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="fw-bold fs-5">{{price}}</div>
+                    {{#canregister}}<a href="{{url}}" class="btn btn-primary">{{#str}}register, local_eventreg{{/str}}</a>{{/canregister}}
+                    {{#canwaitlist}}<a href="{{url}}" class="btn btn-outline-primary">{{#str}}joinwaitlist, local_eventreg{{/str}}</a>{{/canwaitlist}}
+                    {{#isregistered}}
+                        <span class="text-success fw-bold">{{#pix}}i/checked, core{{/pix}}{{#str}}status:registered, local_eventreg{{/str}}</span>
+                        <a href="{{url}}" class="btn btn-secondary">{{#str}}myregistration, local_eventreg{{/str}}</a>
+                    {{/isregistered}}
+                    {{#iswaiting}}
+                        <span class="fw-bold">{{#str}}status:waitlistpos, local_eventreg, {{position}}{{/str}}</span>
+                        <a href="{{url}}" class="btn btn-secondary">{{#str}}myregistration, local_eventreg{{/str}}</a>
+                    {{/iswaiting}}
+                    {{#isclosed}}<span class="text-muted">{{#str}}status:closed, local_eventreg{{/str}}</span>{{/isclosed}}
+                    {{#isfullclosed}}<span class="text-muted">{{#str}}status:full, local_eventreg{{/str}}</span>{{/isfullclosed}}
+                </div>
+            </div>
+        </div>
+        {{/events}}
+    </div>
+</div>

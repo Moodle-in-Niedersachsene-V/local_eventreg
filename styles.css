@@ -1,0 +1,40 @@
+.local-eventreg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.25rem;
+}
+
+.card.local-eventreg-card {
+    border-top: 6px solid #1f3864;
+}
+
+.card.local-eventreg-card.local-eventreg-paid {
+    border-top-color: #f98012;
+}
+
+.local-eventreg-date {
+    flex: 0 0 58px;
+    padding: 0.35rem 0;
+}
+
+.local-eventreg-month {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #9a4a06;
+}
+
+.local-eventreg-day {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.local-eventreg-bar {
+    background-color: #f98012;
+}
+
+.local-eventreg-steps li {
+    padding: 0.75rem 0;
+    border-top: 1px solid #e2dfdb;
+}
