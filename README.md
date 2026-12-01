@@ -46,6 +46,14 @@ Maintained by **Moodle in Niedersachsen e. V.**
 - Fixed A4 layout with logo, date of the event and random code; the first download issues it.
 - Previews of invoice and certificate for organisers.
 
+### Deleting events
+- *Manage events* > bin icon deletes an event with registrations, invoices, payments and certificates;
+  the course with enrolments and groups stays.
+- For an event with invoices, all invoices (cancelled ones included) must first be downloaded as ZIP
+  file on the delete page, and nothing may change afterwards. The ZIP file is the copy to keep for
+  ten years, for example in the accounting software.
+- Events of deleted courses are listed as "Deleted course" and can be deleted the same way.
+
 ### General
 - Messages (email and notification) for registration, waiting list, moving up and cancellation.
 - Events for registration, cancellation, attendance, invoices, payments and certificates.

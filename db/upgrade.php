@@ -72,5 +72,15 @@ function xmldb_local_eventreg_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113002, 'local', 'eventreg');
     }
 
+    if ($oldversion < 2026113003) {
+        // Events can be deleted once their invoices have been saved as ZIP file.
+        $table = new xmldb_table('local_eventreg_events');
+        $field = new xmldb_field('timearchived', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'certemail');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026113003, 'local', 'eventreg');
+    }
+
     return true;
 }

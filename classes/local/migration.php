@@ -322,6 +322,7 @@ class migration {
             'certtopics' => '',
             'certtopicsformat' => FORMAT_HTML,
             'certemail' => 0,
+            'timearchived' => 0,
             'timecreated' => $now,
             'timemodified' => $now,
             'usermodified' => 0,

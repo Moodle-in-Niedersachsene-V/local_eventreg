@@ -93,7 +93,7 @@ $table->head = [
 ];
 $now = time();
 foreach ($events as $event) {
-    $context = context_course::instance($event->courseid);
+    $coursecontext = $event->coursefound ? context_course::instance($event->courseid) : null;
     $registered = registration_manager::count_registered((int) $event->id);
     $state = [];
     $state[] = \local_eventreg\local\event_manager::is_open($event, $now)
@@ -114,12 +114,20 @@ foreach ($events as $event) {
             new moodle_url('/local/eventreg/register.php', ['id' => $event->id]),
             $OUTPUT->pix_icon('i/preview', get_string('view'))
         ),
-    ];
-    $table->data[] = [
         html_writer::link(
-            new moodle_url('/course/view.php', ['id' => $event->courseid]),
-            format_string($event->fullname, true, ['context' => $context])
+            new moodle_url('/local/eventreg/delete.php', ['id' => $event->id]),
+            $OUTPUT->pix_icon('t/delete', get_string('deleteevent', 'local_eventreg'))
         ),
+    ];
+    if (!$coursecontext) {
+        // The course was deleted; only the invoices are left, which can be saved and deleted.
+        $actions = [end($actions)];
+    }
+    $table->data[] = [
+        $coursecontext ? html_writer::link(
+            new moodle_url('/course/view.php', ['id' => $event->courseid]),
+            format_string($event->fullname, true, ['context' => $coursecontext])
+        ) : s(get_string('coursedeleted', 'local_eventreg', $event->id)),
         s(event_card::when($event)),
         $registered . ($event->maxseats ? ' / ' . $event->maxseats : ''),
         count(registration_manager::waitlist((int) $event->id)),

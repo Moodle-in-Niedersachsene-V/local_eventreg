@@ -58,9 +58,9 @@ class event_manager {
         global $DB;
 
         return $DB->get_records_sql(
-            "SELECT e.*, c.fullname, c.shortname, c.summary, c.summaryformat
+            "SELECT e.*, c.fullname, c.shortname, c.summary, c.summaryformat, c.id AS coursefound
                FROM {local_eventreg_events} e
-               JOIN {course} c ON c.id = e.courseid
+          LEFT JOIN {course} c ON c.id = e.courseid
               WHERE (:all = 1 OR (e.visible = 1 AND c.visible = 1))
            ORDER BY e.eventstart ASC, c.fullname ASC",
             ['all' => $onlyvisible ? 0 : 1]
@@ -193,6 +193,81 @@ class event_manager {
      */
     public static function can_cancel_self(stdClass $event, int $now): bool {
         return $event->unregend && $now <= $event->unregend;
+    }
+
+    /**
+     * Returns what the deletion of an event removes, and whether the invoices are saved.
+     *
+     * @param stdClass $event Event record.
+     * @return stdClass Counters registrations, invoices, payments and certificates; lastchange of the
+     *                  invoices and payments; archived true when the last ZIP download is newer than every change.
+     */
+    public static function deletion_info(stdClass $event): stdClass {
+        global $DB;
+
+        $params = ['eventid' => $event->id];
+        $info = (object) [
+            'registrations' => $DB->count_records('local_eventreg_regs', $params),
+            'invoices' => $DB->count_records('local_eventreg_invoices', $params),
+            'payments' => $DB->count_records('local_eventreg_payments', $params),
+            'certificates' => $DB->count_records('local_eventreg_certs', $params),
+        ];
+        $info->lastchange = (int) max(
+            (int) $DB->get_field_sql('SELECT MAX(timecreated) FROM {local_eventreg_invoices} WHERE eventid = :eventid', $params),
+            (int) $DB->get_field_sql('SELECT MAX(timecancelled) FROM {local_eventreg_invoices} WHERE eventid = :eventid', $params),
+            (int) $DB->get_field_sql('SELECT MAX(timemodified) FROM {local_eventreg_payments} WHERE eventid = :eventid', $params)
+        );
+        $info->archived = $info->invoices === 0
+            || ((int) $event->timearchived > 0 && (int) $event->timearchived >= $info->lastchange);
+        return $info;
+    }
+
+    /**
+     * Records that all invoices of the event were downloaded as ZIP file.
+     *
+     * @param stdClass $event Event record, updated in place.
+     * @return void
+     */
+    public static function mark_archived(stdClass $event): void {
+        global $DB;
+
+        $event->timearchived = time();
+        $DB->set_field('local_eventreg_events', 'timearchived', $event->timearchived, ['id' => $event->id]);
+    }
+
+    /**
+     * Deletes an event with registrations, invoices, payments and certificates.
+     *
+     * The course, its enrolments and groups stay. An event with invoices can only be deleted after
+     * all invoices were downloaded as ZIP file and nothing changed since.
+     *
+     * @param stdClass $event Event record.
+     * @return void
+     * @throws \moodle_exception If the invoices are not saved.
+     */
+    public static function delete(stdClass $event): void {
+        global $DB;
+
+        $info = self::deletion_info($event);
+        if (!$info->archived) {
+            throw new \moodle_exception('error:notarchived', 'local_eventreg');
+        }
+        $transaction = $DB->start_delegated_transaction();
+        foreach (['local_eventreg_regs', 'local_eventreg_certs', 'local_eventreg_payments', 'local_eventreg_invoices'] as $table) {
+            $DB->delete_records($table, ['eventid' => $event->id]);
+        }
+        $DB->delete_records('local_eventreg_events', ['id' => $event->id]);
+        $transaction->allow_commit();
+
+        \local_eventreg\event\event_deleted::create([
+            'context' => \context_system::instance(),
+            'objectid' => $event->id,
+            'other' => [
+                'courseid' => (int) $event->courseid,
+                'registrations' => $info->registrations,
+                'invoices' => $info->invoices,
+            ],
+        ])->trigger();
     }
 
     /**

@@ -353,4 +353,61 @@ final class registration_manager_test extends \advanced_testcase {
         $third = $this->getDataGenerator()->create_course();
         $this->assertFalse(event_manager::can_cancel_self($this->generator()->create_event($third, ['unregend' => 0]), $now));
     }
+
+    public function test_delete_free_event(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $event = $this->generator()->create_event($course);
+        $user = $this->getDataGenerator()->create_user();
+        $this->redirectMessages();
+        registration_manager::register($event, (int) $user->id, new \stdClass());
+
+        $this->assertTrue(event_manager::deletion_info($event)->archived);
+        event_manager::delete($event);
+        $this->assertFalse($DB->record_exists('local_eventreg_events', ['id' => $event->id]));
+        $this->assertFalse($DB->record_exists('local_eventreg_regs', ['eventid' => $event->id]));
+        $this->assertTrue(is_enrolled(\context_course::instance($course->id), $user->id));
+    }
+
+    public function test_paid_event_is_deleted_only_after_saving_the_invoices(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->generator()->set_issuer();
+        $course = $this->getDataGenerator()->create_course();
+        $event = $this->generator()->create_event($course, ['paid' => 1, 'price' => 15]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->redirectMessages();
+        registration_manager::register($event, (int) $user->id, $this->generator()->school_address());
+
+        $info = event_manager::deletion_info($event);
+        $this->assertSame(1, $info->invoices);
+        $this->assertFalse($info->archived);
+        try {
+            event_manager::delete($event);
+            $this->fail('An event with unsaved invoices must not be deleted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:notarchived', $e->errorcode);
+        }
+
+        event_manager::mark_archived($event);
+        $this->assertTrue(event_manager::deletion_info($event)->archived);
+        // A payment recorded after the download needs a new download.
+        $this->waitForSecond();
+        \local_eventreg\invoice\payment_manager::mark_paid(
+            $event,
+            \context_course::instance($course->id),
+            [(int) $user->id],
+            time()
+        );
+        $this->assertFalse(event_manager::deletion_info($event)->archived);
+
+        $this->waitForSecond();
+        event_manager::mark_archived($event);
+        event_manager::delete($event);
+        $this->assertFalse($DB->record_exists('local_eventreg_invoices', ['eventid' => $event->id]));
+        $this->assertFalse($DB->record_exists('local_eventreg_payments', ['eventid' => $event->id]));
+    }
 }
