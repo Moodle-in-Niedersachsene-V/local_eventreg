@@ -62,7 +62,7 @@ class event_manager {
                FROM {local_eventreg_events} e
           LEFT JOIN {course} c ON c.id = e.courseid
               WHERE (:all = 1 OR (e.visible = 1 AND c.id IS NOT NULL))
-           ORDER BY e.eventstart ASC, c.fullname ASC",
+           ORDER BY CASE WHEN e.eventstart = 0 THEN 1 ELSE 0 END, e.eventstart ASC, c.fullname ASC",
             ['all' => $onlyvisible ? 0 : 1]
         );
     }

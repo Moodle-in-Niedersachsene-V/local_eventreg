@@ -54,7 +54,7 @@ class event_form extends \moodleform {
             $mform->addRule('courseid', null, 'required', null, 'client');
             $mform->addHelpButton('courseid', 'eventcourse', 'local_eventreg');
         }
-        $mform->addElement('date_time_selector', 'eventstart', get_string('eventstart', 'local_eventreg'));
+        $mform->addElement('date_time_selector', 'eventstart', get_string('eventstart', 'local_eventreg'), ['optional' => true]);
         $mform->addHelpButton('eventstart', 'eventstart', 'local_eventreg');
         $mform->addElement('date_time_selector', 'eventend', get_string('eventend', 'local_eventreg'), ['optional' => true]);
         $mform->addHelpButton('eventend', 'eventend', 'local_eventreg');
@@ -212,8 +212,14 @@ class event_form extends \moodleform {
                 $errors['courseid'] = get_string('error:courseinuse', 'local_eventreg');
             }
         }
-        if (!empty($data['eventend']) && $data['eventend'] < $data['eventstart']) {
+        if (!empty($data['eventend']) && empty($data['eventstart'])) {
+            $errors['eventstart'] = get_string('error:endwithoutstart', 'local_eventreg');
+        } else if (!empty($data['eventend']) && $data['eventend'] < $data['eventstart']) {
             $errors['eventend'] = get_string('error:eventend', 'local_eventreg');
+        }
+        // Without a date there is nothing to put on invoice and certificate yet: announce only.
+        if (!empty($data['regopen']) && empty($data['eventstart'])) {
+            $errors['eventstart'] = get_string('error:opennodate', 'local_eventreg');
         }
         if (!empty($data['regstart']) && !empty($data['regend']) && $data['regend'] < $data['regstart']) {
             $errors['regend'] = get_string('error:regend', 'local_eventreg');
