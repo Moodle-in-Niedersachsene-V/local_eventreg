@@ -35,14 +35,24 @@ use local_eventreg\output\event_card;
 $id = required_param('id', PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
 
-require_login(null, false);
+// Visitors without account may see the event if the public overview is switched on.
+$visitor = \local_eventreg\local\signup::is_visitor();
+if ($visitor) {
+    if (!\local_eventreg\local\signup::public_overview()) {
+        require_login(null, false);
+    }
+} else {
+    require_login(null, false);
+}
 $systemcontext = context_system::instance();
-require_capability('local/eventreg:register', $systemcontext);
+if (!$visitor) {
+    require_capability('local/eventreg:register', $systemcontext);
+}
 
 $event = event_manager::get($id);
 $course = get_course($event->courseid);
 $coursecontext = context_course::instance($course->id);
-$canmanage = has_capability('local/eventreg:manageregistrations', $coursecontext);
+$canmanage = !$visitor && has_capability('local/eventreg:manageregistrations', $coursecontext);
 if ((!$event->visible || !$course->visible) && !$canmanage) {
     throw new moodle_exception('error:notavailable', 'local_eventreg');
 }
@@ -58,7 +68,7 @@ $PAGE->navbar->add(get_string('events', 'local_eventreg'), new moodle_url('/loca
 $PAGE->navbar->add($title, $url);
 
 $now = time();
-$registration = registration_manager::get((int) $event->id, (int) $USER->id);
+$registration = $visitor ? null : registration_manager::get((int) $event->id, (int) $USER->id);
 $active = $registration && $registration->status !== registration_manager::STATUS_CANCELLED;
 
 // Self-cancellation: confirmation page first, then a POST with sesskey.
@@ -87,14 +97,14 @@ if ($action === 'cancel' && $active) {
 }
 
 $event->fullname = $course->fullname;
-$card = event_card::export($event, (int) $USER->id, $now);
+$card = event_card::export($event, $visitor ? 0 : (int) $USER->id, $now);
 $summary = file_rewrite_pluginfile_urls($course->summary, 'pluginfile.php', $coursecontext->id, 'course', 'summary', null);
 $card['summary'] = format_text($summary, $course->summaryformat, ['context' => $coursecontext]);
 $card['canmanage'] = $canmanage;
 $card['manageurl'] = (new moodle_url('/local/eventreg/registrations.php', ['courseid' => $course->id]))->out(false);
 
 $form = null;
-if (!$active && ($card['canregister'] || $card['canwaitlist'])) {
+if (!$visitor && !$active && ($card['canregister'] || $card['canwaitlist'])) {
     $schools = $event->paid ? school_directory::options() : [];
     $schoolid = 0;
     if ($schools && trim((string) $USER->institution) !== '') {
@@ -122,21 +132,9 @@ if (!$active && ($card['canregister'] || $card['canwaitlist'])) {
         redirect(new moodle_url('/local/eventreg/index.php'));
     }
     if ($data = $form->get_data()) {
-        if ($event->paid && $data->recipienttype === 'organisation' && !empty($data->schoolid)) {
-            $school = school_directory::get((int) $data->schoolid);
-            if ($school) {
-                $data->organisation = $school->name;
-                $data->street = $school->street;
-                $data->postcode = $school->postcode;
-                $data->city = $school->city;
-            }
-        }
-        $institution = trim($data->institution ?? '');
-        if ($event->paid && $data->recipienttype === 'organisation') {
-            $institution = trim($data->organisation ?? '');
-        }
-        $result = registration_manager::register($event, (int) $USER->id, $data);
-        registration_manager::set_institution((int) $USER->id, $institution);
+        $eventdata = \local_eventreg\form\registration_form::event_data($data, $event, '');
+        $result = registration_manager::register($event, (int) $USER->id, $eventdata);
+        registration_manager::set_institution((int) $USER->id, $eventdata->institution);
         $message = get_string(
             $result->status === registration_manager::STATUS_REGISTERED ? 'done:registered' : 'done:waitlisted',
             'local_eventreg'
@@ -148,7 +146,18 @@ if (!$active && ($card['canregister'] || $card['canwaitlist'])) {
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_eventreg/event_details', $card);
 
-if ($active) {
+if ($visitor && ($card['canregister'] || $card['canwaitlist'])) {
+    // Visitors log in or create an account together with the registration.
+    $loginurl = new moodle_url('/local/eventreg/signup.php', ['id' => $event->id, 'action' => 'login']);
+    $signupurl = \local_eventreg\local\signup::available()
+        ? new moodle_url('/local/eventreg/signup.php', ['id' => $event->id, 'action' => 'signup']) : null;
+    echo $OUTPUT->render_from_template('local_eventreg/visitor', [
+        'loginurl' => $loginurl->out(false),
+        'signupurl' => $signupurl ? $signupurl->out(false) : '',
+        'cansignup' => (bool) $signupurl,
+        'waitlist' => !$card['canregister'],
+    ]);
+} else if ($active) {
     $info = [
         'isregistered' => $registration->status === registration_manager::STATUS_REGISTERED,
         'iswaiting' => $registration->status === registration_manager::STATUS_WAITLIST,

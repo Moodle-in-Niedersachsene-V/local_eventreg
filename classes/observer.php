@@ -62,6 +62,36 @@ class observer {
     }
 
     /**
+     * Stores the pending registration of an account created with the sign-up form of an event.
+     *
+     * @param \core\event\user_created $event Event.
+     * @return void
+     */
+    public static function user_created(\core\event\user_created $event): void {
+        \local_eventreg\local\signup::user_created((int) $event->objectid);
+    }
+
+    /**
+     * Completes pending registrations when the confirmed user logs in.
+     *
+     * @param \core\event\user_loggedin $event Event.
+     * @return void
+     */
+    public static function user_loggedin(\core\event\user_loggedin $event): void {
+        registration_manager::confirm_pending((int) $event->objectid);
+    }
+
+    /**
+     * Removes unconfirmed registrations of deleted users.
+     *
+     * @param \core\event\user_deleted $event Event.
+     * @return void
+     */
+    public static function user_deleted(\core\event\user_deleted $event): void {
+        registration_manager::delete_pending_of_user((int) $event->objectid);
+    }
+
+    /**
      * The event of a deleted course is removed.
      *
      * @param \core\event\course_deleted $event Event.

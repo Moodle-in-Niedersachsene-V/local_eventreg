@@ -43,6 +43,7 @@ class event_card {
         $own = registration_manager::get((int) $event->id, $userid);
         $ownstatus = $own ? $own->status : '';
         $open = event_manager::is_open($event, $now);
+        $active = in_array($ownstatus, ['registered', 'waitlist', 'pending', 'pendingwait'], true);
         $full = $event->maxseats && $registered >= $event->maxseats;
 
         if (!$event->maxseats) {
@@ -73,13 +74,13 @@ class event_card {
             'paid' => (bool) $event->paid,
             'url' => $url->out(false),
             'courseurl' => (new \moodle_url('/course/view.php', ['id' => $event->courseid]))->out(false),
-            'canregister' => $open && !$full && !in_array($ownstatus, ['registered', 'waitlist'], true),
-            'canwaitlist' => $open && $full && $event->waitlist && !in_array($ownstatus, ['registered', 'waitlist'], true),
+            'canregister' => $open && !$full && !$active,
+            'canwaitlist' => $open && $full && $event->waitlist && !$active,
             'isregistered' => $ownstatus === registration_manager::STATUS_REGISTERED,
             'iswaiting' => $ownstatus === registration_manager::STATUS_WAITLIST,
             'position' => $ownstatus === registration_manager::STATUS_WAITLIST ? registration_manager::waitlist_position($own) : 0,
-            'isclosed' => !$open && !in_array($ownstatus, ['registered', 'waitlist'], true),
-            'isfullclosed' => $open && $full && !$event->waitlist && !in_array($ownstatus, ['registered', 'waitlist'], true),
+            'isclosed' => !$open && !$active,
+            'isfullclosed' => $open && $full && !$event->waitlist && !$active,
         ];
     }
 

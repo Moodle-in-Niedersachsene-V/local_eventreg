@@ -34,6 +34,13 @@ class registration_text {
      * @return string Text.
      */
     public static function status(stdClass $registration): string {
+        $pending = [registration_manager::STATUS_PENDING, registration_manager::STATUS_PENDINGWAIT];
+        if (in_array($registration->status, $pending, true)) {
+            $key = $registration->status === registration_manager::STATUS_PENDING
+                && (int) $registration->timecreated > time() - registration_manager::pending_seconds()
+                ? 'status:pending' : 'status:pendingwait';
+            return get_string($key, 'local_eventreg');
+        }
         if ($registration->status === registration_manager::STATUS_WAITLIST) {
             return get_string('status:waitlistpos', 'local_eventreg', (int) ($registration->position ?? 0));
         }

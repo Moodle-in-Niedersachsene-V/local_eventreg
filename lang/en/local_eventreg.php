@@ -358,6 +358,12 @@ your registration for "{$a->event}" on {$a->date} has been cancelled.
 
 Further events: {$a->overview}';
 $string['message:cancelled:subject'] = 'Registration cancelled: {$a->event}';
+$string['message:full:body'] = 'Hello {$a->fullname},
+
+thank you for confirming your account. Unfortunately, the event "{$a->event}" on {$a->date} was booked out in the meantime, so your registration could not be accepted.
+
+Further events: {$a->overview}';
+$string['message:full:subject'] = 'Booked out: {$a->event}';
 $string['message:promoted:body'] = 'Hello {$a->fullname},
 
 a seat has become free for "{$a->event}" on {$a->date}. You have moved up from the waiting list and have been enrolled in the event course:
@@ -400,6 +406,8 @@ $string['paid_help'] = 'For events with a fee, participants enter their invoice 
 $string['paid_label'] = 'The event has a fee';
 $string['paymentdays'] = 'Payment within (days)';
 $string['paymentdays_help'] = 'The due date on the invoice is the date of the invoice plus this number of days.';
+$string['pendinghours'] = 'Reserve seat for (hours)';
+$string['pendinghours_desc'] = 'How long a seat stays reserved for a new account until it is confirmed by email. Afterwards the registration goes to the waiting list when the account is confirmed.';
 $string['pluginname'] = 'Event registration';
 $string['postcode'] = 'Postcode';
 $string['previewcertificate'] = 'Preview certificate';
@@ -448,6 +456,8 @@ $string['privacylink'] = 'privacy notice';
 $string['privacyurl'] = 'Privacy notice';
 $string['privacyurl_desc'] = 'Link to the privacy notice that participants accept when they register. Without a link, the text is shown without a link.';
 $string['promotedcount'] = '{$a} participants moved up from the waiting list.';
+$string['publicoverview'] = 'Overview without login';
+$string['publicoverview_desc'] = 'Visitors without account can see the events and their pages. Not possible if the site forces users to log in (forcelogin).';
 $string['recipient'] = 'Invoice recipient';
 $string['recipient:organisation'] = 'School / organisation';
 $string['recipient:person'] = 'Myself';
@@ -502,20 +512,30 @@ $string['section:event'] = 'Event';
 $string['section:invoice'] = 'Invoice address';
 $string['section:personal'] = 'Your details';
 $string['section:registration'] = 'Registration';
+$string['selfsignup'] = 'New account with the registration';
+$string['selfsignup_desc'] = 'Visitors can create an account and register for an event in one form. Uses the email-based self-registration of Moodle with its reCAPTCHA, site policies and password rules; the registration is completed when the account is confirmed by email.';
 $string['settings'] = 'Settings';
 $string['settings:certificate'] = 'Certificates of attendance';
 $string['settings:invoice'] = 'Invoices';
+$string['signup:full'] = 'The event is booked out; you will be put on the waiting list.';
+$string['signup:header'] = 'Registration for the event';
+$string['signup:info'] = 'You register for "{$a->event}" ({$a->date}). The registration is completed when you confirm your account with the link in the email.';
+$string['signup:robot'] = 'Please leave this field empty.';
+$string['signup:website'] = 'Website';
 $string['stat:attended'] = 'Attended';
 $string['stat:cancelled'] = 'Cancelled';
 $string['stat:certificates'] = 'Certificates';
 $string['stat:invoices'] = 'Invoices';
 $string['stat:paid'] = 'Paid';
+$string['stat:pending'] = 'Confirmation pending';
 $string['stat:registered'] = 'Registered';
 $string['stat:waitlist'] = 'Waiting list';
 $string['status'] = 'Status';
 $string['status:cancelled'] = 'Cancelled';
 $string['status:closed'] = 'Registration is closed.';
 $string['status:full'] = 'The event is booked out.';
+$string['status:pending'] = 'Confirmation pending (seat reserved)';
+$string['status:pendingwait'] = 'Confirmation pending';
 $string['status:registered'] = 'Registered';
 $string['status:registeredon'] = 'You registered on {$a}.';
 $string['status:waitlist'] = 'Waiting list';
@@ -526,6 +546,7 @@ $string['step:certificate_desc'] = 'Available here after the organisers have con
 $string['step:course'] = 'Event course';
 $string['step:invoice'] = 'Invoice';
 $string['street'] = 'Street and number';
+$string['task:expirepending'] = 'Release reserved seats of unconfirmed accounts';
 $string['termslink'] = 'terms of participation';
 $string['termsurl'] = 'Terms and conditions';
 $string['termsurl_desc'] = 'Link to the terms of participation. If set, participants must accept them when they register.';
@@ -534,6 +555,14 @@ $string['unregend_help'] = 'Until this time participants can cancel their regist
 $string['visible'] = 'Visible';
 $string['visible_help'] = 'Hidden events do not appear in the overview. Organisers can still open the registration page.';
 $string['visible_label'] = 'Show in the event overview';
+$string['visitor:account'] = 'I have an account';
+$string['visitor:account_desc'] = 'Log in; afterwards you return to this page and fill in the registration.';
+$string['visitor:heading'] = 'Register';
+$string['visitor:login'] = 'Log in and register';
+$string['visitor:new'] = 'I am new here';
+$string['visitor:new_desc'] = 'Create your account and register in one form. You will receive an email with a link; clicking it completes the registration.';
+$string['visitor:signup'] = 'Create account and register';
+$string['visitor:waitlist'] = 'The event is booked out. Your registration goes to the waiting list.';
 $string['waitlist'] = 'Waiting list';
 $string['waitlist_help'] = 'When all seats are taken, further registrations go onto the waiting list. When a seat becomes free, the first person on the list moves up automatically, is enrolled and receives the invoice.';
 $string['waitlist_label'] = 'Use a waiting list when the event is booked out';

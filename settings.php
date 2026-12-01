@@ -48,6 +48,25 @@ if ($hassiteconfig || has_capability('local/eventreg:manageevents', context_syst
             new lang_string('primarynav_desc', 'local_eventreg'),
             1
         ));
+        $page->add(new admin_setting_configcheckbox(
+            'local_eventreg/publicoverview',
+            new lang_string('publicoverview', 'local_eventreg'),
+            new lang_string('publicoverview_desc', 'local_eventreg'),
+            1
+        ));
+        $page->add(new admin_setting_configcheckbox(
+            'local_eventreg/selfsignup',
+            new lang_string('selfsignup', 'local_eventreg'),
+            new lang_string('selfsignup_desc', 'local_eventreg'),
+            1
+        ));
+        $page->add(new admin_setting_configtext(
+            'local_eventreg/pendinghours',
+            new lang_string('pendinghours', 'local_eventreg'),
+            new lang_string('pendinghours_desc', 'local_eventreg'),
+            24,
+            PARAM_INT
+        ));
         $page->add(new admin_setting_configtext(
             'local_eventreg/groupname',
             new lang_string('groupname', 'local_eventreg'),

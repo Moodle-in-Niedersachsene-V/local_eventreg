@@ -60,3 +60,35 @@ function local_eventreg_extend_navigation_course(navigation_node $navigation, st
         );
     }
 }
+
+/**
+ * Adds the fields of the event registration to the sign-up form of Moodle.
+ *
+ * Only when the visitor started the sign-up on the page of an event.
+ *
+ * @param MoodleQuickForm $mform Sign-up form.
+ * @return void
+ */
+function local_eventreg_extend_signup_form($mform): void {
+    \local_eventreg\local\signup::extend_form($mform);
+}
+
+/**
+ * Checks the fields of the event registration in the sign-up form.
+ *
+ * @param array $data Submitted data.
+ * @return array Errors by field.
+ */
+function local_eventreg_validate_extend_signup_form($data): array {
+    return \local_eventreg\local\signup::validate((array) $data);
+}
+
+/**
+ * Keeps the registration data until Moodle has created the new account.
+ *
+ * @param stdClass $data New user with the submitted form data.
+ * @return void
+ */
+function local_eventreg_post_signup_requests($data): void {
+    \local_eventreg\local\signup::post_signup($data);
+}

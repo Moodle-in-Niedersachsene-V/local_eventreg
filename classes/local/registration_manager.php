@@ -35,6 +35,12 @@ class registration_manager {
     /** @var string Cancelled by the participant or the organisers. */
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** @var string Signed up with a new account that is not confirmed yet; a seat is reserved for some hours. */
+    public const STATUS_PENDING = 'pending';
+
+    /** @var string Signed up with a new account that is not confirmed yet; no seat is reserved. */
+    public const STATUS_PENDINGWAIT = 'pendingwait';
+
     /**
      * Returns the registration of a user, or null.
      *
@@ -55,7 +61,27 @@ class registration_manager {
      */
     public static function count_registered(int $eventid): int {
         global $DB;
-        return $DB->count_records('local_eventreg_regs', ['eventid' => $eventid, 'status' => self::STATUS_REGISTERED]);
+        // Seats reserved for new accounts that wait for the confirmation by email count as taken.
+        return $DB->count_records_select(
+            'local_eventreg_regs',
+            'eventid = :eventid AND (status = :registered OR (status = :pending AND timecreated > :since))',
+            [
+                'eventid' => $eventid,
+                'registered' => self::STATUS_REGISTERED,
+                'pending' => self::STATUS_PENDING,
+                'since' => time() - self::pending_seconds(),
+            ]
+        );
+    }
+
+    /**
+     * Returns how long a seat stays reserved for a new account until it is confirmed.
+     *
+     * @return int Seconds.
+     */
+    public static function pending_seconds(): int {
+        $hours = (int) get_config('local_eventreg', 'pendinghours');
+        return ($hours > 0 ? $hours : 24) * HOURSECS;
     }
 
     /**
@@ -168,6 +194,168 @@ class registration_manager {
     }
 
     /**
+     * Stores the registration of a new account that still has to be confirmed by email.
+     *
+     * A seat is reserved for some hours if one is free; otherwise the registration goes to the
+     * waiting list once the account is confirmed. Nothing is enrolled, invoiced or sent yet.
+     *
+     * @param stdClass $event Event record.
+     * @param int $userid New, unconfirmed user.
+     * @param stdClass $data Note and invoice address from the sign-up form.
+     * @return stdClass Registration record.
+     * @throws \moodle_exception When the registration is closed or the event is booked out.
+     */
+    public static function create_pending(stdClass $event, int $userid, stdClass $data): stdClass {
+        global $DB;
+
+        if (!event_manager::is_open($event, time())) {
+            throw new \moodle_exception('error:closed', 'local_eventreg');
+        }
+        $lock = self::lock($event);
+        try {
+            if (self::has_free_seat($event)) {
+                $status = self::STATUS_PENDING;
+            } else if ($event->waitlist) {
+                $status = self::STATUS_PENDINGWAIT;
+            } else {
+                throw new \moodle_exception('error:full', 'local_eventreg');
+            }
+            $now = time();
+            $record = (object) array_merge((array) self::address_fields($event, $data), [
+                'eventid' => (int) $event->id,
+                'userid' => $userid,
+                'status' => $status,
+                'note' => self::clean($data->note ?? ''),
+                'attended' => 0,
+                'attendedby' => 0,
+                'timecreated' => $now,
+                'timemodified' => $now,
+                'timecancelled' => 0,
+            ]);
+            $record->id = $DB->insert_record('local_eventreg_regs', $record);
+        } finally {
+            $lock->release();
+        }
+        if ($status === self::STATUS_PENDING) {
+            \local_eventreg\task\expire_pending::queue((int) $event->id, $now + self::pending_seconds() + MINSECS);
+        }
+        \local_eventreg\event\registration_created::create([
+            'context' => \context_course::instance($event->courseid),
+            'objectid' => $record->id,
+            'relateduserid' => $userid,
+            'other' => ['status' => $status],
+        ])->trigger();
+        return $record;
+    }
+
+    /**
+     * Completes the registrations of a user whose account was confirmed and who logged in.
+     *
+     * A reserved seat is taken; otherwise the participant is registered if a seat is free and nobody
+     * waits, or put on the waiting list. Without waiting list and seat, the registration is cancelled.
+     *
+     * @param int $userid User id.
+     * @return int Number of completed registrations.
+     */
+    public static function confirm_pending(int $userid): int {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal([self::STATUS_PENDING, self::STATUS_PENDINGWAIT], SQL_PARAMS_NAMED);
+        $params['userid'] = $userid;
+        $records = $DB->get_records_select('local_eventreg_regs', "userid = :userid AND status {$insql}", $params);
+        $done = 0;
+        foreach ($records as $registration) {
+            $event = $DB->get_record('local_eventreg_events', ['id' => $registration->eventid]);
+            if (!$event || !$DB->record_exists('course', ['id' => $event->courseid])) {
+                continue;
+            }
+            $lock = self::lock($event);
+            try {
+                $reserved = $registration->status === self::STATUS_PENDING
+                    && (int) $registration->timecreated > time() - self::pending_seconds();
+                // The own reservation must not block itself.
+                $registration->status = self::STATUS_PENDINGWAIT;
+                $DB->update_record('local_eventreg_regs', $registration);
+                if ($reserved || (self::has_free_seat($event) && !self::waitlist((int) $event->id))) {
+                    $registration->status = self::STATUS_REGISTERED;
+                } else if ($event->waitlist) {
+                    $registration->status = self::STATUS_WAITLIST;
+                } else {
+                    $registration->status = self::STATUS_CANCELLED;
+                    $registration->timecancelled = time();
+                }
+                $registration->timemodified = time();
+                $DB->update_record('local_eventreg_regs', $registration);
+                if ($registration->status === self::STATUS_REGISTERED) {
+                    self::enrol($event, $userid);
+                }
+            } finally {
+                $lock->release();
+            }
+            if ($registration->status === self::STATUS_REGISTERED) {
+                billing::issue_invoice($event, $registration);
+                self::notify($event, $registration, 'registered');
+            } else if ($registration->status === self::STATUS_WAITLIST) {
+                self::notify($event, $registration, 'waitlisted');
+            } else {
+                self::notify($event, $registration, 'full');
+            }
+            $done++;
+        }
+        return $done;
+    }
+
+    /**
+     * Releases seats reserved for accounts that were not confirmed in time.
+     *
+     * The registrations stay and go to the waiting list once the account is confirmed after all.
+     *
+     * @param stdClass $event Event record.
+     * @return int Number of released seats.
+     */
+    public static function expire_pending(stdClass $event): int {
+        global $DB;
+
+        $released = $DB->count_records_select(
+            'local_eventreg_regs',
+            'eventid = :eventid AND status = :pending AND timecreated <= :since',
+            ['eventid' => $event->id, 'pending' => self::STATUS_PENDING, 'since' => time() - self::pending_seconds()]
+        );
+        if ($released) {
+            $DB->set_field_select(
+                'local_eventreg_regs',
+                'status',
+                self::STATUS_PENDINGWAIT,
+                'eventid = :eventid AND status = :pending AND timecreated <= :since',
+                ['eventid' => $event->id, 'pending' => self::STATUS_PENDING, 'since' => time() - self::pending_seconds()]
+            );
+            self::promote_waitlist($event);
+        }
+        return $released;
+    }
+
+    /**
+     * Removes the unconfirmed registrations of a deleted user and frees reserved seats.
+     *
+     * @param int $userid Deleted user.
+     * @return void
+     */
+    public static function delete_pending_of_user(int $userid): void {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal([self::STATUS_PENDING, self::STATUS_PENDINGWAIT], SQL_PARAMS_NAMED);
+        $params['userid'] = $userid;
+        $eventids = $DB->get_fieldset_select('local_eventreg_regs', 'eventid', "userid = :userid AND status {$insql}", $params);
+        $DB->delete_records_select('local_eventreg_regs', "userid = :userid AND status {$insql}", $params);
+        foreach (array_unique($eventids) as $eventid) {
+            $event = $DB->get_record('local_eventreg_events', ['id' => $eventid]);
+            if ($event && $DB->record_exists('course', ['id' => $event->courseid])) {
+                self::promote_waitlist($event);
+            }
+        }
+    }
+
+    /**
      * Cancels a registration: unenrols, cancels an open invoice and lets the waiting list move up.
      *
      * @param stdClass $event Event record.
@@ -182,6 +370,7 @@ class registration_manager {
             return 'none';
         }
         $wasregistered = $registration->status === self::STATUS_REGISTERED;
+        $wasreserved = $registration->status === self::STATUS_PENDING;
         $registration->status = self::STATUS_CANCELLED;
         $registration->timecancelled = time();
         $registration->timemodified = time();
@@ -203,7 +392,7 @@ class registration_manager {
             'other' => ['invoice' => $invoice],
         ])->trigger();
 
-        if ($wasregistered) {
+        if ($wasregistered || $wasreserved) {
             self::promote_waitlist($event);
         }
         return $invoice;
@@ -500,6 +689,7 @@ class registration_manager {
             'waitlisted' => 'registration',
             'promoted' => 'promoted',
             'cancelled' => 'cancelled',
+            'full' => 'cancelled',
         ];
 
         $message = new \core\message\message();
@@ -514,7 +704,7 @@ class registration_manager {
         $message->smallmessage = $message->subject;
         $message->notification = 1;
         $message->courseid = (int) $course->id;
-        $message->contexturl = $kind === 'cancelled' ? $a->overview : $a->url;
+        $message->contexturl = in_array($kind, ['cancelled', 'full'], true) ? $a->overview : $a->url;
         $message->contexturlname = $a->event;
         message_send($message);
     }

@@ -45,68 +45,7 @@ class registration_form extends \moodleform {
         $mform->addElement('header', 'personal', get_string('section:personal', 'local_eventreg'));
         $mform->addElement('static', 'username', get_string('fullname'), s($this->_customdata['fullname']));
         $mform->addElement('static', 'useremail', get_string('email'), s($this->_customdata['email']));
-        $mform->addElement('text', 'institution', get_string('institution', 'local_eventreg'), ['size' => 60]);
-        $mform->setType('institution', PARAM_TEXT);
-        $mform->addRule('institution', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
-        $mform->setDefault('institution', $this->_customdata['institution']);
-        $mform->addHelpButton('institution', 'institution', 'local_eventreg');
-        $mform->addElement('text', 'note', get_string('note', 'local_eventreg'), ['size' => 60]);
-        $mform->setType('note', PARAM_TEXT);
-        $mform->addRule('note', null, 'maxlength', 255, 'client');
-        $mform->addHelpButton('note', 'note', 'local_eventreg');
-
-        if ($event->paid) {
-            $mform->addElement('header', 'invoice', get_string('section:invoice', 'local_eventreg'));
-            $mform->setExpanded('invoice');
-            $mform->addElement('static', 'fee', get_string('price', 'local_eventreg'), s($this->_customdata['pricetext']));
-            $types = [];
-            foreach (['organisation', 'person'] as $type) {
-                $label = get_string('recipient:' . $type, 'local_eventreg');
-                $types[] = $mform->createElement('radio', 'recipienttype', '', $label, $type);
-            }
-            $mform->addGroup($types, 'recipienttypegroup', get_string('recipienttype', 'local_eventreg'), '<br>', false);
-            $mform->addHelpButton('recipienttypegroup', 'recipienttype', 'local_eventreg');
-            $mform->setDefault('recipienttype', 'organisation');
-
-            $schools = $this->_customdata['schools'];
-            if ($schools) {
-                $mform->addElement('autocomplete', 'schoolid', get_string('school', 'local_eventreg'), [0 => ''] + $schools, [
-                    'noselectionstring' => get_string('school_none', 'local_eventreg'),
-                ]);
-                $mform->setType('schoolid', PARAM_INT);
-                $mform->addHelpButton('schoolid', 'school', 'local_eventreg');
-                $mform->hideIf('schoolid', 'recipienttype', 'neq', 'organisation');
-            }
-            $mform->hideIf('institution', 'recipienttype', 'eq', 'organisation');
-            if ($schools && $this->_customdata['schoolid']) {
-                $mform->setDefault('schoolid', $this->_customdata['schoolid']);
-            }
-            $mform->addElement('text', 'organisation', get_string('organisation', 'local_eventreg'), ['size' => 60]);
-            $mform->setType('organisation', PARAM_TEXT);
-            $mform->setDefault('organisation', $this->_customdata['institution']);
-            $mform->hideIf('organisation', 'recipienttype', 'neq', 'organisation');
-            $mform->addElement('text', 'recipientname', get_string('recipientname', 'local_eventreg'), ['size' => 60]);
-            $mform->setType('recipientname', PARAM_TEXT);
-            $mform->setDefault('recipientname', $this->_customdata['fullname']);
-            $mform->hideIf('recipientname', 'recipienttype', 'neq', 'person');
-            $mform->addElement('text', 'street', get_string('street', 'local_eventreg'), ['size' => 60]);
-            $mform->setType('street', PARAM_TEXT);
-            $mform->addElement('text', 'postcode', get_string('postcode', 'local_eventreg'), ['size' => 8]);
-            $mform->setType('postcode', PARAM_TEXT);
-            $mform->addElement('text', 'city', get_string('city'), ['size' => 40]);
-            $mform->setType('city', PARAM_TEXT);
-            if ($schools) {
-                // A school from the directory brings its own address.
-                foreach (['organisation', 'street', 'postcode', 'city'] as $field) {
-                    $mform->hideIf($field, 'schoolid', 'neq', 0);
-                }
-            }
-            $mform->addElement('text', 'reference', get_string('reference', 'local_eventreg'), ['size' => 30]);
-            $mform->setType('reference', PARAM_TEXT);
-            $mform->addRule('reference', null, 'maxlength', 100, 'client');
-            $mform->addHelpButton('reference', 'reference', 'local_eventreg');
-            $mform->hideIf('reference', 'recipienttype', 'neq', 'organisation');
-        }
+        self::add_event_fields($mform, $this->_customdata, '');
 
         $mform->addElement('header', 'confirm', get_string('section:confirm', 'local_eventreg'));
         $mform->setExpanded('confirm');
@@ -139,21 +78,7 @@ class registration_form extends \moodleform {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        $event = $this->_customdata['event'];
-        if ($event->paid) {
-            $type = $data['recipienttype'] ?? '';
-            if (!in_array($type, ['organisation', 'person'], true)) {
-                $errors['recipienttypegroup'] = get_string('required');
-            }
-            $fromdirectory = $type === 'organisation' && !empty($data['schoolid']);
-            $required = $fromdirectory ? [] : ['street', 'postcode', 'city'];
-            $required[] = $type === 'person' ? 'recipientname' : ($fromdirectory ? null : 'organisation');
-            foreach (array_filter($required) as $field) {
-                if (trim($data[$field] ?? '') === '') {
-                    $errors[$field] = get_string('required');
-                }
-            }
-        }
+        $errors = array_merge($errors, self::validate_event_fields($data, $this->_customdata['event'], ''));
         if (empty($data['acceptprivacy'])) {
             $errors['acceptprivacy'] = get_string('error:acceptprivacy', 'local_eventreg');
         }
@@ -161,5 +86,147 @@ class registration_form extends \moodleform {
             $errors['acceptterms'] = get_string('error:acceptterms', 'local_eventreg');
         }
         return $errors;
+    }
+
+    /**
+     * Adds institution, note and, for events with a fee, the invoice address to a form.
+     *
+     * Used by this form and by the sign-up form of new accounts, where the prefix keeps the
+     * names apart from the fields of the user profile.
+     *
+     * @param \MoodleQuickForm $mform Form.
+     * @param array $options event, schools, schoolid, institution, fullname, pricetext.
+     * @param string $prefix Prefix of the field names.
+     * @return void
+     */
+    public static function add_event_fields(\MoodleQuickForm $mform, array $options, string $prefix): void {
+        $event = $options['event'];
+        $p = $prefix;
+
+        $mform->addElement('text', $p . 'institution', get_string('institution', 'local_eventreg'), ['size' => 60]);
+        $mform->setType($p . 'institution', PARAM_TEXT);
+        $mform->addRule($p . 'institution', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
+        $mform->setDefault($p . 'institution', $options['institution']);
+        $mform->addHelpButton($p . 'institution', 'institution', 'local_eventreg');
+        $mform->addElement('text', $p . 'note', get_string('note', 'local_eventreg'), ['size' => 60]);
+        $mform->setType($p . 'note', PARAM_TEXT);
+        $mform->addRule($p . 'note', null, 'maxlength', 255, 'client');
+        $mform->addHelpButton($p . 'note', 'note', 'local_eventreg');
+
+        if (!$event->paid) {
+            return;
+        }
+        $mform->addElement('header', $p . 'invoice', get_string('section:invoice', 'local_eventreg'));
+        $mform->setExpanded($p . 'invoice');
+        $mform->addElement('static', $p . 'fee', get_string('price', 'local_eventreg'), s($options['pricetext']));
+        $types = [];
+        foreach (['organisation', 'person'] as $type) {
+            $label = get_string('recipient:' . $type, 'local_eventreg');
+            $types[] = $mform->createElement('radio', $p . 'recipienttype', '', $label, $type);
+        }
+        $mform->addGroup($types, $p . 'recipienttypegroup', get_string('recipienttype', 'local_eventreg'), '<br>', false);
+        $mform->addHelpButton($p . 'recipienttypegroup', 'recipienttype', 'local_eventreg');
+        $mform->setDefault($p . 'recipienttype', 'organisation');
+
+        $schools = $options['schools'];
+        if ($schools) {
+            $mform->addElement('autocomplete', $p . 'schoolid', get_string('school', 'local_eventreg'), [0 => ''] + $schools, [
+                'noselectionstring' => get_string('school_none', 'local_eventreg'),
+            ]);
+            $mform->setType($p . 'schoolid', PARAM_INT);
+            $mform->addHelpButton($p . 'schoolid', 'school', 'local_eventreg');
+            $mform->hideIf($p . 'schoolid', $p . 'recipienttype', 'neq', 'organisation');
+            if (!empty($options['schoolid'])) {
+                $mform->setDefault($p . 'schoolid', $options['schoolid']);
+            }
+        }
+        $mform->hideIf($p . 'institution', $p . 'recipienttype', 'eq', 'organisation');
+        $mform->addElement('text', $p . 'organisation', get_string('organisation', 'local_eventreg'), ['size' => 60]);
+        $mform->setType($p . 'organisation', PARAM_TEXT);
+        $mform->setDefault($p . 'organisation', $options['institution']);
+        $mform->hideIf($p . 'organisation', $p . 'recipienttype', 'neq', 'organisation');
+        $mform->addElement('text', $p . 'recipientname', get_string('recipientname', 'local_eventreg'), ['size' => 60]);
+        $mform->setType($p . 'recipientname', PARAM_TEXT);
+        $mform->setDefault($p . 'recipientname', $options['fullname']);
+        $mform->hideIf($p . 'recipientname', $p . 'recipienttype', 'neq', 'person');
+        $mform->addElement('text', $p . 'street', get_string('street', 'local_eventreg'), ['size' => 60]);
+        $mform->setType($p . 'street', PARAM_TEXT);
+        $mform->addElement('text', $p . 'postcode', get_string('postcode', 'local_eventreg'), ['size' => 8]);
+        $mform->setType($p . 'postcode', PARAM_TEXT);
+        $mform->addElement('text', $p . 'city', get_string('city'), ['size' => 40]);
+        $mform->setType($p . 'city', PARAM_TEXT);
+        if ($schools) {
+            // A school from the directory brings its own address.
+            foreach (['organisation', 'street', 'postcode', 'city'] as $field) {
+                $mform->hideIf($p . $field, $p . 'schoolid', 'neq', 0);
+            }
+        }
+        $mform->addElement('text', $p . 'reference', get_string('reference', 'local_eventreg'), ['size' => 30]);
+        $mform->setType($p . 'reference', PARAM_TEXT);
+        $mform->addRule($p . 'reference', null, 'maxlength', 100, 'client');
+        $mform->addHelpButton($p . 'reference', 'reference', 'local_eventreg');
+        $mform->hideIf($p . 'reference', $p . 'recipienttype', 'neq', 'organisation');
+    }
+
+    /**
+     * Checks the invoice address of the fields added by add_event_fields().
+     *
+     * @param array $data Submitted data.
+     * @param \stdClass $event Event record.
+     * @param string $prefix Prefix of the field names.
+     * @return array Errors by field.
+     */
+    public static function validate_event_fields(array $data, \stdClass $event, string $prefix): array {
+        $errors = [];
+        if (!$event->paid) {
+            return $errors;
+        }
+        $p = $prefix;
+        $type = $data[$p . 'recipienttype'] ?? '';
+        if (!in_array($type, ['organisation', 'person'], true)) {
+            $errors[$p . 'recipienttypegroup'] = get_string('required');
+        }
+        $fromdirectory = $type === 'organisation' && !empty($data[$p . 'schoolid']);
+        $required = $fromdirectory ? [] : ['street', 'postcode', 'city'];
+        $required[] = $type === 'person' ? 'recipientname' : ($fromdirectory ? null : 'organisation');
+        foreach (array_filter($required) as $field) {
+            if (trim($data[$p . $field] ?? '') === '') {
+                $errors[$p . $field] = get_string('required');
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Returns the submitted event fields without prefix, with the address of a chosen school.
+     *
+     * @param \stdClass $data Submitted data.
+     * @param \stdClass $event Event record.
+     * @param string $prefix Prefix of the field names.
+     * @return \stdClass institution, note, recipienttype, organisation, recipientname, street, postcode, city, reference.
+     */
+    public static function event_data(\stdClass $data, \stdClass $event, string $prefix): \stdClass {
+        $result = new \stdClass();
+        foreach (
+            ['institution', 'note', 'recipienttype', 'organisation', 'recipientname', 'street', 'postcode', 'city',
+                'reference', 'schoolid'] as $field
+        ) {
+            $result->$field = $data->{$prefix . $field} ?? '';
+        }
+        if ($event->paid && $result->recipienttype === 'organisation' && !empty($result->schoolid)) {
+            $school = \local_eventreg\local\school_directory::get((int) $result->schoolid);
+            if ($school) {
+                $result->organisation = $school->name;
+                $result->street = $school->street;
+                $result->postcode = $school->postcode;
+                $result->city = $school->city;
+            }
+        }
+        $institution = trim((string) $result->institution);
+        if ($event->paid && $result->recipienttype === 'organisation') {
+            $institution = trim((string) $result->organisation);
+        }
+        $result->institution = $institution;
+        return $result;
     }
 }

@@ -30,6 +30,20 @@ Maintained by **Moodle in Niedersachsen e. V.**
 - Page *My registration* (also in the course navigation) with status, invoice download and
   certificate download.
 
+### Visitors without account
+- With *Overview without login* (default on), the events and their pages are visible without login
+  (not on sites that force a login).
+- On the page of an event, visitors choose *Log in and register* or *Create account and register*.
+  The second uses the sign-up form of Moodle, extended with the registration fields (school, note,
+  invoice address). Moodle's own checks stay: reCAPTCHA, site policies, password rules, profile fields.
+- The registration is stored as *Confirmation pending*. A free seat is reserved for 24 hours
+  (setting). When the person confirms the account with the link in the email, Moodle logs them in and
+  the registration is completed: enrolment, group, invoice and confirmation. Moodle returns them to
+  the event, also if the link is opened on another device.
+- Not confirmed in time: the seat is released (ad-hoc task, no scheduled task); a later confirmation
+  leads to the waiting list. Unconfirmed accounts deleted by Moodle remove their registration.
+- Requires the email-based self-registration of Moodle.
+
 ### Invoices
 - Issuer, tax number, tax exemption note, bank details, number prefix, contact line and logo in the
   plugin settings. Invoice numbers are consecutive per year across the site.

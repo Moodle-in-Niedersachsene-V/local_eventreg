@@ -358,6 +358,12 @@ Ihre Anmeldung für „{$a->event}“ am {$a->date} wurde storniert.
 
 Weitere Veranstaltungen: {$a->overview}';
 $string['message:cancelled:subject'] = 'Anmeldung storniert: {$a->event}';
+$string['message:full:body'] = 'Hallo {$a->fullname},
+
+vielen Dank für die Bestätigung Ihres Kontos. Leider ist die Veranstaltung „{$a->event}“ am {$a->date} inzwischen ausgebucht, daher konnte Ihre Anmeldung nicht angenommen werden.
+
+Weitere Veranstaltungen: {$a->overview}';
+$string['message:full:subject'] = 'Ausgebucht: {$a->event}';
 $string['message:promoted:body'] = 'Hallo {$a->fullname},
 
 für „{$a->event}“ am {$a->date} ist ein Platz frei geworden. Sie sind von der Warteliste nachgerückt und wurden in den Veranstaltungskurs eingeschrieben:
@@ -400,6 +406,8 @@ $string['paid_help'] = 'Bei kostenpflichtigen Veranstaltungen geben die Teilnehm
 $string['paid_label'] = 'Die Veranstaltung ist kostenpflichtig';
 $string['paymentdays'] = 'Zahlungsziel (Tage)';
 $string['paymentdays_help'] = 'Das Fälligkeitsdatum auf der Rechnung ist das Rechnungsdatum plus diese Anzahl Tage.';
+$string['pendinghours'] = 'Platz reservieren für (Stunden)';
+$string['pendinghours_desc'] = 'So lange bleibt ein Platz für ein neues Konto reserviert, bis es per E-Mail bestätigt ist. Danach kommt die Anmeldung bei der Bestätigung auf die Warteliste.';
 $string['pluginname'] = 'Veranstaltungsanmeldung';
 $string['postcode'] = 'PLZ';
 $string['previewcertificate'] = 'Vorschau Bescheinigung';
@@ -448,6 +456,8 @@ $string['privacylink'] = 'Datenschutzhinweise';
 $string['privacyurl'] = 'Datenschutzhinweise';
 $string['privacyurl_desc'] = 'Link zu den Datenschutzhinweisen, die bei der Anmeldung bestätigt werden. Ohne Link erscheint der Text ohne Verlinkung.';
 $string['promotedcount'] = '{$a} Teilnehmende von der Warteliste nachgerückt.';
+$string['publicoverview'] = 'Übersicht ohne Login';
+$string['publicoverview_desc'] = 'Besucher/innen ohne Konto sehen die Veranstaltungen und ihre Seiten. Nicht möglich, wenn die Website eine Anmeldung erzwingt (forcelogin).';
 $string['recipient'] = 'Rechnungsempfänger';
 $string['recipient:organisation'] = 'Schule / Einrichtung';
 $string['recipient:person'] = 'Mich selbst';
@@ -502,20 +512,30 @@ $string['section:event'] = 'Veranstaltung';
 $string['section:invoice'] = 'Rechnungsanschrift';
 $string['section:personal'] = 'Ihre Angaben';
 $string['section:registration'] = 'Anmeldung';
+$string['selfsignup'] = 'Neues Konto mit der Anmeldung';
+$string['selfsignup_desc'] = 'Besucher/innen können in einem Formular ein Konto anlegen und sich für eine Veranstaltung anmelden. Nutzt die E-Mail-basierte Selbstregistrierung von Moodle mit reCAPTCHA, Richtlinien und Kennwortregeln; die Anmeldung wird abgeschlossen, sobald das Konto per E-Mail bestätigt ist.';
 $string['settings'] = 'Einstellungen';
 $string['settings:certificate'] = 'Teilnahmebescheinigungen';
 $string['settings:invoice'] = 'Rechnungen';
+$string['signup:full'] = 'Die Veranstaltung ist ausgebucht; Sie kommen auf die Warteliste.';
+$string['signup:header'] = 'Anmeldung zur Veranstaltung';
+$string['signup:info'] = 'Sie melden sich für „{$a->event}“ ({$a->date}) an. Die Anmeldung ist abgeschlossen, sobald Sie Ihr Konto mit dem Link in der E-Mail bestätigen.';
+$string['signup:robot'] = 'Bitte lassen Sie dieses Feld leer.';
+$string['signup:website'] = 'Webseite';
 $string['stat:attended'] = 'Teilgenommen';
 $string['stat:cancelled'] = 'Storniert';
 $string['stat:certificates'] = 'Bescheinigungen';
 $string['stat:invoices'] = 'Rechnungen';
 $string['stat:paid'] = 'Bezahlt';
+$string['stat:pending'] = 'Bestätigung ausstehend';
 $string['stat:registered'] = 'Angemeldet';
 $string['stat:waitlist'] = 'Warteliste';
 $string['status'] = 'Status';
 $string['status:cancelled'] = 'Storniert';
 $string['status:closed'] = 'Die Anmeldung ist geschlossen.';
 $string['status:full'] = 'Die Veranstaltung ist ausgebucht.';
+$string['status:pending'] = 'Bestätigung ausstehend (Platz reserviert)';
+$string['status:pendingwait'] = 'Bestätigung ausstehend';
 $string['status:registered'] = 'Angemeldet';
 $string['status:registeredon'] = 'Sie haben sich am {$a} angemeldet.';
 $string['status:waitlist'] = 'Warteliste';
@@ -526,6 +546,7 @@ $string['step:certificate_desc'] = 'Hier verfügbar, sobald die Organisator/inne
 $string['step:course'] = 'Veranstaltungskurs';
 $string['step:invoice'] = 'Rechnung';
 $string['street'] = 'Straße und Hausnummer';
+$string['task:expirepending'] = 'Reservierte Plätze unbestätigter Konten freigeben';
 $string['termslink'] = 'Teilnahmebedingungen';
 $string['termsurl'] = 'Teilnahmebedingungen';
 $string['termsurl_desc'] = 'Link zu den Teilnahmebedingungen. Wenn gesetzt, müssen sie bei der Anmeldung akzeptiert werden.';
@@ -534,6 +555,14 @@ $string['unregend_help'] = 'Bis zu diesem Zeitpunkt können sich Teilnehmende se
 $string['visible'] = 'Sichtbar';
 $string['visible_help'] = 'Verborgene Veranstaltungen erscheinen nicht in der Übersicht. Organisator/innen können die Anmeldeseite trotzdem öffnen.';
 $string['visible_label'] = 'In der Veranstaltungsübersicht anzeigen';
+$string['visitor:account'] = 'Ich habe ein Konto';
+$string['visitor:account_desc'] = 'Loggen Sie sich ein; danach kommen Sie auf diese Seite zurück und füllen die Anmeldung aus.';
+$string['visitor:heading'] = 'Anmelden';
+$string['visitor:login'] = 'Einloggen und anmelden';
+$string['visitor:new'] = 'Ich bin neu hier';
+$string['visitor:new_desc'] = 'Legen Sie Ihr Konto an und melden Sie sich im selben Formular an. Sie erhalten eine E-Mail mit einem Link; mit einem Klick darauf ist die Anmeldung abgeschlossen.';
+$string['visitor:signup'] = 'Konto anlegen und anmelden';
+$string['visitor:waitlist'] = 'Die Veranstaltung ist ausgebucht. Ihre Anmeldung kommt auf die Warteliste.';
 $string['waitlist'] = 'Warteliste';
 $string['waitlist_help'] = 'Sind alle Plätze belegt, kommen weitere Anmeldungen auf die Warteliste. Wird ein Platz frei, rückt die erste Person automatisch nach, wird eingeschrieben und erhält die Rechnung.';
 $string['waitlist_label'] = 'Warteliste verwenden, wenn die Veranstaltung ausgebucht ist';

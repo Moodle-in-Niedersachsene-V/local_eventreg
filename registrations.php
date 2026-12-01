@@ -308,7 +308,8 @@ $registrations = $DB->get_records_sql(
 $invoices = $event->paid ? billing::invoice_overview($event) : [];
 $certificates = $event->certenabled ? issue_manager::get_all((int) $event->id) : [];
 
-$counts = ['registered' => 0, 'waitlist' => 0, 'cancelled' => 0, 'attended' => 0, 'paid' => 0, 'invoices' => 0];
+$counts = ['registered' => 0, 'waitlist' => 0, 'cancelled' => 0, 'attended' => 0, 'paid' => 0, 'invoices' => 0,
+    'pending' => 0, 'pendingwait' => 0];
 $waitpos = 0;
 $rows = [];
 foreach ($registrations as $registration) {
@@ -441,6 +442,7 @@ if ($event->paid && !issuer::is_complete()) {
 $stats = [
     get_string('stat:registered', 'local_eventreg') => $counts['registered'] . ($event->maxseats ? ' / ' . $event->maxseats : ''),
     get_string('stat:waitlist', 'local_eventreg') => $counts['waitlist'],
+    get_string('stat:pending', 'local_eventreg') => $counts['pending'] + $counts['pendingwait'],
     get_string('stat:cancelled', 'local_eventreg') => $counts['cancelled'],
     get_string('stat:attended', 'local_eventreg') => $counts['attended'],
 ];

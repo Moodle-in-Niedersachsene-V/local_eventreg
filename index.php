@@ -22,6 +22,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// The overview may be public; the login check follows below depending on the settings.
+// phpcs:ignore moodle.Files.RequireLogin.Missing
 require_once(__DIR__ . '/../../config.php');
 
 use local_eventreg\local\event_manager;
@@ -33,9 +35,18 @@ if (!in_array($filter, ['upcoming', 'all', 'free', 'paid', 'mine'], true)) {
     $filter = 'upcoming';
 }
 
-require_login(null, false);
+// Visitors without account see the overview if it is public.
+$visitor = \local_eventreg\local\signup::is_visitor();
+if (!$visitor || !\local_eventreg\local\signup::public_overview()) {
+    require_login(null, false);
+    $visitor = false;
+}
 $context = context_system::instance();
-require_capability('local/eventreg:register', $context);
+if (!$visitor) {
+    require_capability('local/eventreg:register', $context);
+} else if ($filter === 'mine') {
+    $filter = 'upcoming';
+}
 
 $url = new moodle_url('/local/eventreg/index.php', $filter === 'upcoming' ? [] : ['filter' => $filter]);
 $PAGE->set_url($url);
@@ -46,9 +57,10 @@ $PAGE->set_heading(get_string('events', 'local_eventreg'));
 
 $now = time();
 $today = usergetmidnight($now);
+$userid = $visitor ? 0 : (int) $USER->id;
 $events = [];
 foreach (event_manager::get_all(true) as $event) {
-    $own = registration_manager::get((int) $event->id, (int) $USER->id);
+    $own = $userid ? registration_manager::get((int) $event->id, $userid) : null;
     $mine = $own && $own->status !== registration_manager::STATUS_CANCELLED;
     $past = $event->eventstart && max($event->eventstart, $event->eventend) < $today;
     $show = match ($filter) {
@@ -59,12 +71,12 @@ foreach (event_manager::get_all(true) as $event) {
         default => true,
     };
     if ($show) {
-        $events[] = event_card::export($event, (int) $USER->id, $now);
+        $events[] = event_card::export($event, $userid, $now);
     }
 }
 
 $filters = [];
-foreach (['upcoming', 'free', 'paid', 'mine', 'all'] as $key) {
+foreach ($visitor ? ['upcoming', 'free', 'paid', 'all'] : ['upcoming', 'free', 'paid', 'mine', 'all'] as $key) {
     $filters[] = [
         'label' => get_string('filter:' . $key, 'local_eventreg'),
         'url' => (new moodle_url('/local/eventreg/index.php', $key === 'upcoming' ? [] : ['filter' => $key]))->out(false),

@@ -35,6 +35,21 @@ $observers = [
         'eventname' => '\core\event\course_completed',
         'callback' => '\local_eventreg\observer::course_completed',
     ],
+    // A new account from the sign-up form of an event gets its pending registration.
+    [
+        'eventname' => '\core\event\user_created',
+        'callback' => '\local_eventreg\observer::user_created',
+    ],
+    // The first login after the confirmation completes pending registrations.
+    [
+        'eventname' => '\core\event\user_loggedin',
+        'callback' => '\local_eventreg\observer::user_loggedin',
+    ],
+    // Unconfirmed accounts deleted by Moodle free their reserved seats.
+    [
+        'eventname' => '\core\event\user_deleted',
+        'callback' => '\local_eventreg\observer::user_deleted',
+    ],
     // Events of deleted courses are removed.
     [
         'eventname' => '\core\event\course_deleted',

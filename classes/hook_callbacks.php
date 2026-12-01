@@ -31,7 +31,10 @@ class hook_callbacks {
      * @return void
      */
     public static function primary_extend(\core\hook\navigation\primary_extend $hook): void {
-        if (!get_config('local_eventreg', 'primarynav') || !isloggedin() || isguestuser()) {
+        if (!get_config('local_eventreg', 'primarynav')) {
+            return;
+        }
+        if (\local_eventreg\local\signup::is_visitor() && !\local_eventreg\local\signup::public_overview()) {
             return;
         }
         $hook->get_primaryview()->add(
