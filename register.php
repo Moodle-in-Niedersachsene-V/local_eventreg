@@ -53,7 +53,8 @@ $event = event_manager::get($id);
 $course = get_course($event->courseid);
 $coursecontext = context_course::instance($course->id);
 $canmanage = !$visitor && has_capability('local/eventreg:manageregistrations', $coursecontext);
-if ((!$event->visible || !$course->visible) && !$canmanage) {
+// An announced event may be visible while its course is still hidden.
+if (!$event->visible && !$canmanage) {
     throw new moodle_exception('error:notavailable', 'local_eventreg');
 }
 
@@ -192,7 +193,7 @@ if ($visitor && ($card['canregister'] || $card['canwaitlist'])) {
 } else if ($form) {
     $form->display();
 } else if ($card['isclosed']) {
-    echo $OUTPUT->notification(get_string('status:closed', 'local_eventreg'), 'info');
+    echo $OUTPUT->notification(s($card['statustext']), 'info');
 } else {
     echo $OUTPUT->notification(get_string('status:full', 'local_eventreg'), 'info');
 }

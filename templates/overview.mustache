@@ -31,7 +31,7 @@
         "events": [{"title": "Moodle conference", "format": "Conference", "month": "Mar", "day": "12",
             "when": "Friday, 12 March 2027, 9:00 AM", "location": "Hanover", "seats": "58 of 120 seats free",
             "hasbar": true, "fill": 52, "deadline": "26/02/27", "price": "89.50 €", "url": "#", "courseurl": "#",
-            "canregister": true}]
+            "canregister": true, "statustext": "Registration opens on 01/02/27", "upcomingreg": false}]
     }
 }}
 <div class="local-eventreg-overview">
@@ -86,7 +86,7 @@
                         <span class="fw-bold">{{#str}}status:waitlistpos, local_eventreg, {{position}}{{/str}}</span>
                         <a href="{{url}}" class="btn btn-secondary">{{#str}}myregistration, local_eventreg{{/str}}</a>
                     {{/iswaiting}}
-                    {{#isclosed}}<span class="text-muted">{{#str}}status:closed, local_eventreg{{/str}}</span>{{/isclosed}}
+                    {{#isclosed}}<span class="{{#upcomingreg}}badge bg-info text-dark{{/upcomingreg}}{{^upcomingreg}}text-muted{{/upcomingreg}}">{{statustext}}</span>{{/isclosed}}
                     {{#isfullclosed}}<span class="text-muted">{{#str}}status:full, local_eventreg{{/str}}</span>{{/isfullclosed}}
                 </div>
             </div>

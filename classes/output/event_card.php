@@ -58,6 +58,17 @@ class event_card {
         }
 
         $url = new \moodle_url('/local/eventreg/register.php', ['id' => $event->id]);
+        $dateformat = get_string('strftimedatefullshort', 'langconfig');
+        $past = $event->eventstart && max($event->eventstart, $event->eventend) < $now;
+        if ($open || $past) {
+            $statustext = get_string('status:closed', 'local_eventreg');
+        } else if ($event->regopen && $event->regstart > $now) {
+            $statustext = get_string('status:opensat', 'local_eventreg', userdate($event->regstart, $dateformat));
+        } else if (!$event->regopen) {
+            $statustext = get_string('status:announced', 'local_eventreg');
+        } else {
+            $statustext = get_string('status:closed', 'local_eventreg');
+        }
         return [
             'id' => (int) $event->id,
             'title' => format_string($event->fullname, true, ['context' => $context]),
@@ -80,6 +91,8 @@ class event_card {
             'iswaiting' => $ownstatus === registration_manager::STATUS_WAITLIST,
             'position' => $ownstatus === registration_manager::STATUS_WAITLIST ? registration_manager::waitlist_position($own) : 0,
             'isclosed' => !$open && !$active,
+            'statustext' => $statustext,
+            'upcomingreg' => !$open && !$past && (!$event->regopen || $event->regstart > $now),
             'isfullclosed' => $open && $full && !$event->waitlist && !$active,
         ];
     }

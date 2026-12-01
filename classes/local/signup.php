@@ -108,7 +108,7 @@ class signup {
         }
         $event = $DB->get_record('local_eventreg_events', ['id' => $eventid]);
         $course = $event ? $DB->get_record('course', ['id' => $event->courseid]) : null;
-        if (!$course || !$event->visible || !$course->visible || !event_manager::is_open($event, time())) {
+        if (!$course || !$event->visible || !event_manager::is_open($event, time())) {
             return null;
         }
         $event->fullname = $course->fullname;

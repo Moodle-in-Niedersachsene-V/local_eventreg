@@ -46,7 +46,7 @@ if (!signup::is_visitor()) {
     redirect($url);
 }
 $course = $DB->get_record('course', ['id' => $event->courseid], 'id, visible', MUST_EXIST);
-if (!$event->visible || !$course->visible) {
+if (!$event->visible) {
     throw new moodle_exception('error:notavailable', 'local_eventreg');
 }
 

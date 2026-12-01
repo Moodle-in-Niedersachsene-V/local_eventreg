@@ -61,7 +61,7 @@ class event_manager {
             "SELECT e.*, c.fullname, c.shortname, c.summary, c.summaryformat, c.id AS coursefound
                FROM {local_eventreg_events} e
           LEFT JOIN {course} c ON c.id = e.courseid
-              WHERE (:all = 1 OR (e.visible = 1 AND c.visible = 1))
+              WHERE (:all = 1 OR (e.visible = 1 AND c.id IS NOT NULL))
            ORDER BY e.eventstart ASC, c.fullname ASC",
             ['all' => $onlyvisible ? 0 : 1]
         );

@@ -410,4 +410,24 @@ final class registration_manager_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_eventreg_invoices', ['eventid' => $event->id]));
         $this->assertFalse($DB->record_exists('local_eventreg_payments', ['eventid' => $event->id]));
     }
+
+    public function test_announced_events_show_when_registration_opens(): void {
+        $this->resetAfterTest();
+        $now = time();
+        $course = $this->getDataGenerator()->create_course(['visible' => 0]);
+        $event = $this->generator()->create_event($course, ['regopen' => 0, 'eventstart' => $now + 60 * DAYSECS]);
+        $this->assertArrayHasKey($event->id, event_manager::get_all(true));
+        $card = \local_eventreg\output\event_card::export(event_manager::get_all(true)[$event->id], 0, $now);
+        $this->assertFalse($card['canregister']);
+        $this->assertTrue($card['upcomingreg']);
+        $this->assertSame(get_string('status:announced', 'local_eventreg'), $card['statustext']);
+
+        $other = $this->getDataGenerator()->create_course();
+        $later = $this->generator()->create_event($other, ['regstart' => $now + 10 * DAYSECS, 'eventstart' => $now + 60 * DAYSECS]);
+        $card = \local_eventreg\output\event_card::export(event_manager::get_all(true)[$later->id], 0, $now);
+        $this->assertStringContainsString(
+            userdate($now + 10 * DAYSECS, get_string('strftimedatefullshort', 'langconfig')),
+            $card['statustext']
+        );
+    }
 }
