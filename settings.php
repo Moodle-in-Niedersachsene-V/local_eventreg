@@ -51,7 +51,7 @@ if ($hassiteconfig || has_capability('local/eventreg:manageevents', context_syst
         $page->add(new admin_setting_configcheckbox(
             'local_eventreg/publicoverview',
             new lang_string('publicoverview', 'local_eventreg'),
-            new lang_string('publicoverview_desc', 'local_eventreg'),
+            new lang_string('publicoverview_desc', 'local_eventreg', (new moodle_url('/local/eventreg/index.php'))->out(false)),
             1
         ));
         $page->add(new admin_setting_configcheckbox(

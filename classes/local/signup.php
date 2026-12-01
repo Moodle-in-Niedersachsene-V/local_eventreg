@@ -52,11 +52,13 @@ class signup {
     /**
      * Tells whether visitors may see the events.
      *
-     * @return bool True if switched on and the site does not force a login.
+     * The setting also applies on sites that force a login (forcelogin): like the login and sign-up
+     * pages of Moodle, the event pages stay reachable, all other pages still need a login.
+     *
+     * @return bool True if switched on.
      */
     public static function public_overview(): bool {
-        global $CFG;
-        return (bool) get_config('local_eventreg', 'publicoverview') && empty($CFG->forcelogin);
+        return (bool) get_config('local_eventreg', 'publicoverview');
     }
 
     /**
