@@ -16,6 +16,10 @@
 
 namespace local_eventreg\form;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once($CFG->libdir . '/formslib.php');
+
 /**
  * Form for organisers to correct the invoice address and note of a registration.
  *

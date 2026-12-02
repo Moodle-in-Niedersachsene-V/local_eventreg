@@ -212,7 +212,7 @@ final class registration_manager_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
-        $event = $this->generator()->create_event($course, ['certemail' => 1]);
+        $event = $this->generator()->create_event($course, ['certemail' => 1, 'eventstart' => time() - HOURSECS]);
         $user = $this->getDataGenerator()->create_user();
         $this->redirectMessages();
         registration_manager::register($event, (int) $user->id, new \stdClass());
@@ -429,5 +429,18 @@ final class registration_manager_test extends \advanced_testcase {
             userdate($now + 10 * DAYSECS, get_string('strftimedatefullshort', 'langconfig')),
             $card['statustext']
         );
+    }
+
+    public function test_attendance_only_from_the_day_of_the_event(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $event = $this->generator()->create_event($course, ['eventstart' => time() + 3 * DAYSECS]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->redirectMessages();
+        registration_manager::register($event, (int) $user->id, new \stdClass());
+        $this->assertFalse(event_manager::attendance_open($event, time()));
+        $this->assertTrue(event_manager::attendance_open($event, (int) $event->eventstart));
+        $this->expectException(\moodle_exception::class);
+        registration_manager::set_attendance($event, [(int) $user->id], true);
     }
 }

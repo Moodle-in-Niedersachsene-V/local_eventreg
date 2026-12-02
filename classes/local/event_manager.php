@@ -196,6 +196,17 @@ class event_manager {
     }
 
     /**
+     * Tells whether the attendance can be confirmed: from the day the event begins.
+     *
+     * @param stdClass $event Event record.
+     * @param int $now Time.
+     * @return bool False before the day of the event and for events without date.
+     */
+    public static function attendance_open(stdClass $event, int $now): bool {
+        return $event->eventstart && usergetmidnight((int) $event->eventstart) <= $now;
+    }
+
+    /**
      * Returns what the deletion of an event removes, and whether the invoices are saved.
      *
      * @param stdClass $event Event record.

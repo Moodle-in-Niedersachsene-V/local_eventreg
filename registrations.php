@@ -146,6 +146,13 @@ if ($action !== '' && $action !== 'zip') {
     switch ($action) {
         case 'attend':
         case 'unattend':
+            if ($action === 'attend' && !event_manager::attendance_open($event, time())) {
+                $day = $event->eventstart ? userdate($event->eventstart, get_string('strftimedatefullshort', 'langconfig')) : '';
+                $message = $day !== ''
+                    ? get_string('error:attendancetooearly_date', 'local_eventreg', $day)
+                    : get_string('error:attendancetooearly', 'local_eventreg');
+                redirect($url, $message, null, notification::NOTIFY_ERROR);
+            }
             $count = registration_manager::set_attendance($event, $userids, $action === 'attend');
             redirect($url, get_string('done:attendance', 'local_eventreg', $count), null, notification::NOTIFY_SUCCESS);
             break;

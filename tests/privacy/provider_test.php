@@ -40,7 +40,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     private function create_setup(): array {
         $this->redirectMessages();
         $course = $this->getDataGenerator()->create_course();
-        $event = $this->getDataGenerator()->get_plugin_generator('local_eventreg')->create_event($course);
+        $event = $this->getDataGenerator()->get_plugin_generator('local_eventreg')->create_event(
+            $course,
+            ['eventstart' => time() - HOURSECS]
+        );
         $first = $this->getDataGenerator()->create_user();
         $second = $this->getDataGenerator()->create_user();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');

@@ -107,7 +107,7 @@ Plugins > Plugins overview*. Do not issue new invoices in the old plugin after t
    text and payment term, certificate with title, scope and contents.
 3. Participants register under *Events*.
 4. After the event, open *Registrations* in the course, select the participants who attended and
-   choose *Confirm attendance*.
+   choose *Confirm attendance (release certificate)*. This is possible from the day of the event.
 
 ## Capabilities
 

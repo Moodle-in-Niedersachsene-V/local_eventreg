@@ -571,7 +571,7 @@ class registration_manager {
     }
 
     /**
-     * Confirms or removes the attendance of participants.
+     * Confirms or removes the attendance of participants; confirming is possible from the day of the event.
      *
      * @param stdClass $event Event record.
      * @param int[] $userids Participants.
@@ -580,6 +580,11 @@ class registration_manager {
      */
     public static function set_attendance(stdClass $event, array $userids, bool $attended): int {
         global $DB, $USER;
+
+        // Confirming before the event would release certificates too early.
+        if ($attended && !event_manager::attendance_open($event, time())) {
+            throw new \moodle_exception('error:attendancetooearly', 'local_eventreg');
+        }
 
         $changed = 0;
         $confirmed = [];
