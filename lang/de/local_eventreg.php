@@ -42,6 +42,7 @@ $string['addspeaker_intro'] = 'Referent*innen belegen keinen Platz und erhalten 
 $string['attendance'] = 'Teilnahme';
 $string['attendance_help'] = 'Die Anmeldung wird automatisch bestätigt: Teilnehmende erhalten bei der Anmeldung eine Bestätigung per E-Mail. Am Veranstaltungstag oder danach markieren Sie die Anwesenden und wählen „Anwesenheit bestätigen (Bescheinigung freigeben)“; damit wird die Teilnahmebescheinigung freigegeben und, wenn in der Veranstaltung eingestellt, versendet. Vor dem Veranstaltungstag ist das nicht möglich. „Von der Warteliste nachrücken“ nimmt Wartende auch dann auf, wenn alle Plätze belegt sind. „Rechnung erstellen“ erstellt Rechnungen für Anmeldungen mit vollständiger Anschrift, die noch keine haben.';
 $string['attended'] = 'Teilgenommen';
+$string['attended:speaker'] = 'als Referent*in';
 $string['cancelconfirm'] = 'Möchten Sie Ihre Anmeldung für „{$a}“ wirklich stornieren?';
 $string['cancelconfirm_bulk'] = 'Die Anmeldung von {$a} Teilnehmenden stornieren? Sie werden aus dem Kurs ausgetragen, offene Rechnungen werden storniert.';
 $string['cancelinvoiceconfirm'] = 'Rechnung {$a} stornieren? Die Nummer bleibt vergeben; danach können Sie eine neue Rechnung erstellen.';
@@ -81,6 +82,7 @@ $string['cert:pdf:issuedon'] = 'Ausgestellt am {$a}';
 $string['cert:pdf:preview'] = 'VORSCHAU';
 $string['cert:pdf:scope'] = 'Umfang: {$a}';
 $string['cert:pdf:topics'] = 'Inhalte';
+$string['cert:readynotissued'] = 'Bereit, noch nicht abgerufen';
 $string['cert:samplecontributions'] = 'Vortrag: Beispielvortrag
 Workshop: Beispielworkshop';
 $string['cert:sendconfirm'] = 'Die Bescheinigung wird per E-Mail an {$a->count} Teilnehmende gesendet. {$a->without} ausgewählte Personen können sie noch nicht erhalten und werden übersprungen.';

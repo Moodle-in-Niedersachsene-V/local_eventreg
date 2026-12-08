@@ -432,7 +432,8 @@ if ($download === 'csv') {
                 'paid' => $info && $info->payment ? userdate($info->payment->timepaid, $dateformat) : '',
             ];
         }
-        $line['attended'] = $row->attended ? userdate($row->attended, $dateformat) : '';
+        $attended = registration_text::attended($event, $row);
+        $line['attended'] = $attended ? userdate($attended, $dateformat) : '';
         if ($event->certenabled) {
             $line['certificate'] = $row->certificate ? userdate($row->certificate->timecreated, $dateformat) : '';
         }
@@ -634,12 +635,23 @@ foreach ($rows as $row) {
     } else {
         $cells[] = s($row->institution);
     }
-    $cells[] = $row->attended
-        ? $OUTPUT->pix_icon('i/checked', get_string('attended', 'local_eventreg')) . ' ' . s(userdate($row->attended, $dateformat))
+    $attended = registration_text::attended($event, $row);
+    $cells[] = $attended
+        ? $OUTPUT->pix_icon('i/checked', get_string('attended', 'local_eventreg')) . ' ' . s(userdate($attended, $dateformat))
+            . ($row->attended ? '' : html_writer::div(get_string('attended:speaker', 'local_eventreg'), 'small text-muted'))
         : '';
     if ($event->certenabled) {
-        $cells[] = $row->certificate ? html_writer::link(new moodle_url('/local/eventreg/certificate.php', ['id' => $event->id,
-            'userid' => $row->userid, 'sesskey' => sesskey()]), s(userdate($row->certificate->timecreated, $dateformat))) : '';
+        if ($row->certificate) {
+            $cells[] = html_writer::link(new moodle_url('/local/eventreg/certificate.php', ['id' => $event->id,
+                'userid' => $row->userid, 'sesskey' => sesskey()]), s(userdate($row->certificate->timecreated, $dateformat)));
+        } else if (
+            $row->status === registration_manager::STATUS_REGISTERED
+                && issue_manager::can_receive($event, (int) $row->userid)
+        ) {
+            $cells[] = html_writer::span(get_string('cert:readynotissued', 'local_eventreg'), 'small text-muted');
+        } else {
+            $cells[] = '';
+        }
     }
     $cells[] = s($row->note);
     $cells[] = implode(' ', $actions);

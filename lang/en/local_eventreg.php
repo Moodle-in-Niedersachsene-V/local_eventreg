@@ -42,6 +42,7 @@ $string['addspeaker_intro'] = 'Speakers take no seat and receive no invoice. The
 $string['attendance'] = 'Attendance';
 $string['attendance_help'] = 'The registration is confirmed automatically: participants receive a confirmation by email when they register. On the day of the event or afterwards, select the participants who were present and choose "Confirm attendance (release certificate)"; this releases their certificate of attendance and sends it, if set in the event. Before the day of the event this is not possible. "Move up from waiting list" admits waiting participants even if all seats are taken. "Issue invoice" creates invoices for registrations with a complete address that have none yet.';
 $string['attended'] = 'Attended';
+$string['attended:speaker'] = 'as speaker';
 $string['cancelconfirm'] = 'Do you really want to cancel your registration for "{$a}"?';
 $string['cancelconfirm_bulk'] = 'Cancel the registration of {$a} participants? They are unenrolled from the course, open invoices are cancelled.';
 $string['cancelinvoiceconfirm'] = 'Cancel invoice {$a}? The number stays used; you can issue a new invoice afterwards.';
@@ -81,6 +82,7 @@ $string['cert:pdf:issuedon'] = 'Issued on {$a}';
 $string['cert:pdf:preview'] = 'PREVIEW';
 $string['cert:pdf:scope'] = 'Scope: {$a}';
 $string['cert:pdf:topics'] = 'Contents';
+$string['cert:readynotissued'] = 'Ready, not downloaded yet';
 $string['cert:samplecontributions'] = 'Talk: Example talk
 Workshop: Example workshop';
 $string['cert:sendconfirm'] = 'The certificate is sent by email to {$a->count} participants. {$a->without} selected participants cannot receive it yet and are skipped.';

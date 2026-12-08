@@ -81,4 +81,25 @@ class registration_text {
         $name = $registration->recipienttype === 'organisation' ? $registration->organisation : $registration->recipientname;
         return trim($name . ', ' . trim($registration->postcode . ' ' . $registration->city), ', ');
     }
+
+    /**
+     * Returns the time of attendance; for speakers the day of the event once it has begun.
+     *
+     * @param stdClass $event Event record.
+     * @param stdClass $registration Registration.
+     * @return int Time of attendance, 0 if none.
+     */
+    public static function attended(stdClass $event, stdClass $registration): int {
+        if ($registration->attended) {
+            return (int) $registration->attended;
+        }
+        if (
+            ($registration->role ?? '') === registration_manager::ROLE_SPEAKER
+                && $registration->status === registration_manager::STATUS_REGISTERED
+                && \local_eventreg\local\event_manager::attendance_open($event, time())
+        ) {
+            return (int) $event->eventstart;
+        }
+        return 0;
+    }
 }
