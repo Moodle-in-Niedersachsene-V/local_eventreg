@@ -53,8 +53,10 @@ $event = event_manager::get($id);
 $course = get_course($event->courseid);
 $coursecontext = context_course::instance($course->id);
 $canmanage = !$visitor && has_capability('local/eventreg:manageregistrations', $coursecontext);
-// An announced event may be visible while its course is still hidden.
-if (!$event->visible && !$canmanage) {
+$registration = $visitor ? null : registration_manager::get((int) $event->id, (int) $USER->id);
+// An announced event may be visible while its course is still hidden. Events hidden from the overview
+// stay reachable for their participants and speakers (invoice, certificate).
+if (!$event->visible && !$canmanage && !$registration) {
     throw new moodle_exception('error:notavailable', 'local_eventreg');
 }
 
@@ -69,7 +71,6 @@ $PAGE->navbar->add(get_string('events', 'local_eventreg'), new moodle_url('/loca
 $PAGE->navbar->add($title, $url);
 
 $now = time();
-$registration = $visitor ? null : registration_manager::get((int) $event->id, (int) $USER->id);
 $active = $registration && $registration->status !== registration_manager::STATUS_CANCELLED;
 $speaker = $active && $registration->role === registration_manager::ROLE_SPEAKER;
 
@@ -106,7 +107,7 @@ $card['canmanage'] = $canmanage;
 $card['manageurl'] = (new moodle_url('/local/eventreg/registrations.php', ['courseid' => $course->id]))->out(false);
 
 $form = null;
-if (!$visitor && !$active && ($card['canregister'] || $card['canwaitlist'])) {
+if (!$visitor && !$active && $event->visible && ($card['canregister'] || $card['canwaitlist'])) {
     $schools = $event->paid ? school_directory::options() : [];
     $schoolid = 0;
     if ($schools && trim((string) $USER->institution) !== '') {

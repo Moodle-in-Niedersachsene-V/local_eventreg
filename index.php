@@ -59,9 +59,16 @@ $now = time();
 $today = usergetmidnight($now);
 $userid = $visitor ? 0 : (int) $USER->id;
 $events = [];
-foreach (event_manager::get_all(true) as $event) {
+// The filter "mine" also lists events hidden from the overview, e.g. taken over from the former plugins.
+foreach (event_manager::get_all($filter !== 'mine') as $event) {
+    if (empty($event->coursefound)) {
+        continue;
+    }
     $own = $userid ? registration_manager::get((int) $event->id, $userid) : null;
     $mine = $own && $own->status !== registration_manager::STATUS_CANCELLED;
+    if (!$event->visible && !$mine) {
+        continue;
+    }
     $past = $event->eventstart && max($event->eventstart, $event->eventend) < $today;
     $show = match ($filter) {
         'upcoming' => !$past,
