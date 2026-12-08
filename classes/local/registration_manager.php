@@ -756,10 +756,11 @@ class registration_manager {
     }
 
     /**
-     * Enrols a participant with the manual enrolment of the course and adds them to the group.
+     * Enrols a participant or speaker with the manual enrolment of the course and adds them to their group.
      *
      * @param stdClass $event Event record.
      * @param int $userid User id.
+     * @param bool $speaker True to use the group of the speakers instead of the participants' group.
      * @return void
      */
     public static function enrol(stdClass $event, int $userid, bool $speaker = false): void {

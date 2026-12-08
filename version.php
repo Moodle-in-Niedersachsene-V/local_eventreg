@@ -27,7 +27,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_eventreg';
-$plugin->version = 2026113010;
+$plugin->version = 2026113011;
 $plugin->release = '0.5.0';
 $plugin->requires = 2025041400;
 $plugin->supported = [500, 503];
