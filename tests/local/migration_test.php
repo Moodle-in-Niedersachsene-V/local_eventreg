@@ -74,7 +74,7 @@ final class migration_test extends \advanced_testcase {
         $this->assertStringNotContainsString(':', \local_eventreg\output\event_card::when($event));
         $registration = registration_manager::get((int) $event->id, (int) $user->id);
         $this->assertSame('IGS Linden', $registration->organisation);
-        $this->assertSame($now, (int) $registration->attended);
+        $this->assertSame(make_timestamp(2026, 11, 14), (int) $registration->attended);
         $this->assertTrue(\local_eventreg\certificate\issue_manager::can_receive($event, (int) $user->id));
 
         // The numbering continues after the taken-over invoice; a second run copies nothing.
@@ -89,5 +89,31 @@ final class migration_test extends \advanced_testcase {
         $this->assertSame("RE-$year-0008", $invoice->number);
         $again = migration::run();
         $this->assertSame(0, $again->invoices + $again->payments + $again->certificates);
+    }
+
+    public function test_fix_dates_of_taken_over_registrations(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $start = make_timestamp(2026, 11, 24, 9);
+        $event = $this->getDataGenerator()->get_plugin_generator('local_eventreg')->create_event($course, ['eventstart' => $start]);
+        $taken = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $confirmed = $this->getDataGenerator()->create_user();
+        $enrolled = make_timestamp(2026, 11, 10, 12);
+        $DB->set_field('user_enrolments', 'timecreated', $enrolled, ['userid' => $taken->id]);
+        $base = ['eventid' => $event->id, 'status' => 'registered', 'role' => 'participant', 'note' => '',
+            'recipienttype' => '', 'organisation' => '', 'recipientname' => '', 'street' => '', 'postcode' => '',
+            'city' => '', 'reference' => '', 'timemodified' => time(), 'timecancelled' => 0];
+        $takenid = $DB->insert_record('local_eventreg_regs', (object) ($base + ['userid' => $taken->id,
+            'attended' => make_timestamp(2026, 11, 27), 'attendedby' => 0, 'timecreated' => make_timestamp(2026, 11, 30, 13)]));
+        $confirmedid = $DB->insert_record('local_eventreg_regs', (object) ($base + ['userid' => $confirmed->id,
+            'attended' => $start + HOURSECS, 'attendedby' => 2, 'timecreated' => make_timestamp(2026, 11, 1)]));
+
+        $this->assertSame(1, migration::fix_dates());
+        $record = $DB->get_record('local_eventreg_regs', ['id' => $takenid]);
+        $this->assertSame($start, (int) $record->attended);
+        $this->assertSame($enrolled, (int) $record->timecreated);
+        $this->assertSame($start + HOURSECS, (int) $DB->get_field('local_eventreg_regs', 'attended', ['id' => $confirmedid]));
+        $this->assertSame(0, migration::fix_dates());
     }
 }

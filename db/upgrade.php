@@ -102,5 +102,12 @@ function xmldb_local_eventreg_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113010, 'local', 'eventreg');
     }
 
+    if ($oldversion < 2026113012) {
+        // Registrations taken over from mod_participationcert: attendance on the day of the event,
+        // registration date from the first enrolment instead of the date of the takeover.
+        \local_eventreg\local\migration::fix_dates();
+        upgrade_plugin_savepoint(true, 2026113012, 'local', 'eventreg');
+    }
+
     return true;
 }

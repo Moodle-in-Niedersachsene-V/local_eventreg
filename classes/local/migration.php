@@ -346,6 +346,10 @@ class migration {
     private static function registration(stdClass $event, int $userid, ?stdClass $invoice, int $attended, stdClass $result): void {
         global $DB;
 
+        // A certificate of the former activity proves the attendance on the day of the event.
+        if ($attended && $event->eventstart) {
+            $attended = (int) $event->eventstart;
+        }
         $existing = $DB->get_record('local_eventreg_regs', ['eventid' => $event->id, 'userid' => $userid]);
         if ($existing) {
             if ($attended && !$existing->attended) {
@@ -371,10 +375,66 @@ class migration {
             'reference' => \core_text::substr((string) ($invoice->reference ?? ''), 0, 100),
             'attended' => $attended,
             'attendedby' => 0,
-            'timecreated' => (int) ($invoice->timecreated ?? $now),
+            'timecreated' => (int) ($invoice->timecreated ?? (self::enrolment_time((int) $event->courseid, $userid) ?: $now)),
             'timemodified' => $now,
             'timecancelled' => 0,
         ]);
         $result->registrations++;
+    }
+
+    /**
+     * Returns when the user was first enrolled in the course.
+     *
+     * @param int $courseid Course id.
+     * @param int $userid User id.
+     * @return int Time of the first enrolment, 0 if unknown.
+     */
+    public static function enrolment_time(int $courseid, int $userid): int {
+        global $DB;
+        return (int) $DB->get_field_sql(
+            'SELECT MIN(ue.timecreated)
+               FROM {user_enrolments} ue
+               JOIN {enrol} e ON e.id = ue.enrolid
+              WHERE e.courseid = :courseid AND ue.userid = :userid AND ue.timecreated > 0',
+            ['courseid' => $courseid, 'userid' => $userid]
+        );
+    }
+
+    /**
+     * Corrects the dates of registrations taken over from mod_participationcert.
+     *
+     * The former activity only knew the date of the certificate. Attendance is set to the day of the
+     * event and the registration date to the first enrolment in the course. Attendance confirmed by
+     * organisers (attendedby set) is not touched.
+     *
+     * @return int Number of corrected registrations.
+     */
+    public static function fix_dates(): int {
+        global $DB;
+
+        $records = $DB->get_records_sql(
+            'SELECT r.id, r.userid, r.attended, r.timecreated, e.courseid, e.eventstart
+               FROM {local_eventreg_regs} r
+               JOIN {local_eventreg_events} e ON e.id = r.eventid
+              WHERE r.attended > 0 AND r.attendedby = 0 AND e.eventstart > 0'
+        );
+        $fixed = 0;
+        foreach ($records as $record) {
+            $update = (object) ['id' => $record->id];
+            if ((int) $record->attended !== (int) $record->eventstart) {
+                $update->attended = (int) $record->eventstart;
+            }
+            if ((int) $record->timecreated > (int) $record->eventstart) {
+                $enrolled = self::enrolment_time((int) $record->courseid, (int) $record->userid);
+                if ($enrolled && $enrolled < (int) $record->timecreated) {
+                    $update->timecreated = $enrolled;
+                }
+            }
+            if (count((array) $update) > 1) {
+                $DB->update_record('local_eventreg_regs', $update);
+                $fixed++;
+            }
+        }
+        return $fixed;
     }
 }
