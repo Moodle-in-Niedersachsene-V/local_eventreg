@@ -103,6 +103,7 @@ class event_manager {
             'certtopics' => $data->certtopicseditor['text'] ?? ($data->certtopics ?? ''),
             'certtopicsformat' => (int) ($data->certtopicseditor['format'] ?? ($data->certtopicsformat ?? FORMAT_HTML)),
             'certemail' => empty($data->certemail) ? 0 : 1,
+            'speakertitle' => \core_text::substr(trim($data->speakertitle ?? ''), 0, 255),
             'timemodified' => $now,
             'usermodified' => (int) $USER->id,
         ];
@@ -122,6 +123,8 @@ class event_manager {
 
         $event = self::get((int) $record->id);
         self::ensure_group($event);
+        // A changed date or newly switched on sending: the certificates of speakers follow the date.
+        registration_manager::queue_speaker_certificates($event);
 
         $context = \context_course::instance($event->courseid);
         \local_eventreg\event\event_updated::create([
@@ -155,6 +158,27 @@ class event_manager {
         $event->groupid = (int) $groupid;
         $DB->set_field('local_eventreg_events', 'groupid', $event->groupid, ['id' => $event->id]);
         return $event->groupid;
+    }
+
+    /**
+     * Returns the group of the speakers in the event course, created if needed.
+     *
+     * @param stdClass $event Event record.
+     * @return int Group id.
+     */
+    public static function speaker_group(stdClass $event): int {
+        global $CFG;
+        require_once($CFG->dirroot . '/group/lib.php');
+
+        $name = trim((string) get_config('local_eventreg', 'speakergroupname'));
+        if ($name === '') {
+            $name = get_string('speakergroupname_default', 'local_eventreg');
+        }
+        $groupid = groups_get_group_by_name($event->courseid, $name);
+        if (!$groupid) {
+            $groupid = groups_create_group((object) ['courseid' => $event->courseid, 'name' => $name]);
+        }
+        return (int) $groupid;
     }
 
     /**

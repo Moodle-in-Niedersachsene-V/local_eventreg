@@ -41,5 +41,15 @@ if ($type === 'invoice') {
     $sample = invoice_pdf::sample($event, $course, $USER);
     send_file(invoice_pdf::build($sample, null, true), invoice_pdf::filename($sample), 0, 0, true, false, 'application/pdf');
 }
-$pdf = certificate_pdf::build_preview($event, $course, $USER, $context);
-send_file($pdf, certificate_pdf::filename($event, $USER), 0, 0, true, false, 'application/pdf');
+$speaker = $type === 'speaker';
+$pdf = certificate_pdf::build_preview($event, $course, $USER, $context, $speaker);
+$title = $speaker ? get_string('speakertitle_default', 'local_eventreg') : get_string('cert:defaultcerttitle', 'local_eventreg');
+send_file(
+    $pdf,
+    clean_filename($title . ' ' . get_string('cert:pdf:preview', 'local_eventreg') . '.pdf'),
+    0,
+    0,
+    true,
+    false,
+    'application/pdf'
+);

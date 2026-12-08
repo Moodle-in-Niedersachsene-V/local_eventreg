@@ -60,6 +60,13 @@ Maintained by **Moodle in Niedersachsen e. V.**
 - Fixed A4 layout with logo, date of the event and random code; the first download issues it.
 - Previews of invoice and certificate for organisers.
 
+### Speakers
+- Organisers add speakers in the registrations list ("Add speaker") by the email address of an existing account, or switch a registration to the role "Speaker" with the edit icon.
+- Each speaker gets one or more contributions, one per line (e.g. "Talk: …" and "Workshop: …"); they are printed on the speaker certificate.
+- Speakers take no seat, receive no invoice (an open invoice is cancelled, a paid one is kept with a warning) and cannot cancel themselves. They are put into their own course group (setting "Group name for speakers").
+- The speaker certificate has its own title (event setting) and is available from the day of the event without attendance confirmation. With "Send by email" it is sent on that day by an ad-hoc task.
+- The participant import does not create speakers.
+
 ### Deleting events
 - *Manage events* > bin icon deletes an event with registrations, invoices, payments and certificates;
   the course with enrolments and groups stays.

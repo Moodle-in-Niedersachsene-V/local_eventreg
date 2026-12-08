@@ -323,6 +323,7 @@ class migration {
             'certtopicsformat' => FORMAT_HTML,
             'certemail' => 0,
             'timearchived' => 0,
+            'speakertitle' => '',
             'timecreated' => $now,
             'timemodified' => $now,
             'usermodified' => 0,

@@ -71,10 +71,11 @@ $PAGE->navbar->add($title, $url);
 $now = time();
 $registration = $visitor ? null : registration_manager::get((int) $event->id, (int) $USER->id);
 $active = $registration && $registration->status !== registration_manager::STATUS_CANCELLED;
+$speaker = $active && $registration->role === registration_manager::ROLE_SPEAKER;
 
 // Self-cancellation: confirmation page first, then a POST with sesskey.
 if ($action === 'cancel' && $active) {
-    if (!event_manager::can_cancel_self($event, $now)) {
+    if ($speaker || !event_manager::can_cancel_self($event, $now)) {
         throw new moodle_exception('error:nocancel', 'local_eventreg');
     }
     if (optional_param('confirm', 0, PARAM_BOOL) && confirm_sesskey()) {
@@ -165,14 +166,20 @@ if ($visitor && ($card['canregister'] || $card['canwaitlist'])) {
         'position' => registration_manager::waitlist_position($registration),
         'registeredon' => userdate($registration->timecreated, get_string('strftimedatetime', 'langconfig')),
         'courseurl' => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
-        'cancancel' => event_manager::can_cancel_self($event, $now),
+        'isspeaker' => $speaker,
+        'contributions' => $speaker ? array_values(array_map(
+            fn($line) => ['text' => $line],
+            array_filter(explode("\n", (string) $registration->contributions), 'strlen')
+        )) : [],
+        'hascontributions' => $speaker && (string) $registration->contributions !== '',
+        'cancancel' => !$speaker && event_manager::can_cancel_self($event, $now),
         'cancelurl' => (new moodle_url($url, ['action' => 'cancel']))->out(false),
         'canceluntil' => $event->unregend ? userdate($event->unregend, get_string('strftimedatetime', 'langconfig')) : '',
         'hasinvoice' => false,
         'certenabled' => (bool) $event->certenabled && $registration->status === registration_manager::STATUS_REGISTERED,
         'certready' => false,
     ];
-    if ($event->paid && $info['isregistered']) {
+    if ($event->paid && $info['isregistered'] && !$speaker) {
         $invoice = billing::invoice_info($event, (int) $USER->id);
         if ($invoice->invoice) {
             $info['hasinvoice'] = true;

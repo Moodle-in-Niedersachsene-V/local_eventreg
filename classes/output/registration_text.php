@@ -34,6 +34,12 @@ class registration_text {
      * @return string Text.
      */
     public static function status(stdClass $registration): string {
+        if (
+            ($registration->role ?? '') === registration_manager::ROLE_SPEAKER
+                && $registration->status === registration_manager::STATUS_REGISTERED
+        ) {
+            return get_string('role:speaker', 'local_eventreg');
+        }
         $pending = [registration_manager::STATUS_PENDING, registration_manager::STATUS_PENDINGWAIT];
         if (in_array($registration->status, $pending, true)) {
             $key = $registration->status === registration_manager::STATUS_PENDING

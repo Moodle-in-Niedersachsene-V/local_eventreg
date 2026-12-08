@@ -443,4 +443,74 @@ final class registration_manager_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         registration_manager::set_attendance($event, [(int) $user->id], true);
     }
+
+    public function test_speaker_takes_no_seat_and_gets_the_certificate_from_the_day_of_the_event(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->generator()->set_issuer();
+        $course = $this->getDataGenerator()->create_course();
+        $event = $this->generator()->create_event($course, ['paid' => 1, 'price' => 40, 'maxseats' => 1,
+            'certemail' => 1, 'eventstart' => time() + 3 * DAYSECS]);
+        $participant = $this->getDataGenerator()->create_user();
+        $speaker = $this->getDataGenerator()->create_user();
+        $this->redirectMessages();
+        registration_manager::register($event, (int) $participant->id, $this->generator()->school_address());
+
+        $registration = registration_manager::add_speaker($event, (int) $speaker->id, "Vortrag: Moodle\n\n Workshop: H5P ");
+        $this->assertSame(registration_manager::ROLE_SPEAKER, $registration->role);
+        $this->assertSame("Vortrag: Moodle\nWorkshop: H5P", $registration->contributions);
+        $this->assertSame(1, registration_manager::count_registered((int) $event->id));
+        $this->assertNull(billing::invoice_info($event, (int) $speaker->id)->invoice);
+        $this->assertTrue(is_enrolled(\context_course::instance($course->id), $speaker->id));
+        $groupid = event_manager::speaker_group($event);
+        $this->assertTrue(groups_is_member($groupid, $speaker->id));
+        $this->assertSame(get_string('speakergroupname_default', 'local_eventreg'), groups_get_group_name($groupid));
+
+        $issuemanager = \local_eventreg\certificate\issue_manager::class;
+        $this->assertFalse($issuemanager::can_receive($event, (int) $speaker->id));
+        $tasks = \core\task\manager::get_adhoc_tasks('\\local_eventreg\\task\\send_certificates');
+        $this->assertCount(1, $tasks);
+        $this->assertSame(usergetmidnight((int) $event->eventstart), (int) reset($tasks)->get_next_run_time());
+
+        $DB->set_field('local_eventreg_events', 'eventstart', time() - HOURSECS, ['id' => $event->id]);
+        $event = event_manager::get((int) $event->id);
+        $this->assertTrue($issuemanager::can_receive($event, (int) $speaker->id));
+        $this->assertFalse($issuemanager::can_receive($event, (int) $participant->id));
+        $issue = $issuemanager::issue($event, (int) $speaker->id);
+        $context = \context_course::instance($course->id);
+        $pdf = \local_eventreg\certificate\certificate_pdf::build($event, $course, $speaker, $issue, $context);
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $preview = \local_eventreg\certificate\certificate_pdf::build_preview($event, $course, $speaker, $context, true);
+        $this->assertStringStartsWith('%PDF', $preview);
+    }
+
+    public function test_participant_becomes_speaker_and_back(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->generator()->set_issuer();
+        $course = $this->getDataGenerator()->create_course();
+        $event = $this->generator()->create_event($course, ['paid' => 1, 'price' => 40, 'maxseats' => 1]);
+        $first = $this->getDataGenerator()->create_user();
+        $second = $this->getDataGenerator()->create_user();
+        $this->redirectMessages();
+        $registration = registration_manager::register($event, (int) $first->id, $this->generator()->school_address());
+        $waiting = registration_manager::register($event, (int) $second->id, $this->generator()->school_address());
+        $this->assertSame(registration_manager::STATUS_WAITLIST, $waiting->status);
+        $this->assertNotNull(billing::invoice_info($event, (int) $first->id)->invoice);
+
+        registration_manager::set_role($event, $registration, registration_manager::ROLE_SPEAKER, 'Workshop: Kurse');
+        $this->assertSame(registration_manager::ROLE_SPEAKER, $registration->role);
+        $this->assertNull(billing::invoice_info($event, (int) $first->id)->invoice);
+        $this->assertSame(
+            registration_manager::STATUS_REGISTERED,
+            registration_manager::get((int) $event->id, (int) $second->id)->status
+        );
+        $this->assertTrue(groups_is_member(event_manager::speaker_group($event), $first->id));
+
+        registration_manager::set_role($event, $registration, registration_manager::ROLE_PARTICIPANT, '');
+        $registration = registration_manager::get((int) $event->id, (int) $first->id);
+        $this->assertSame(registration_manager::ROLE_PARTICIPANT, $registration->role);
+        $this->assertFalse(groups_is_member(event_manager::speaker_group($event), $first->id));
+    }
 }

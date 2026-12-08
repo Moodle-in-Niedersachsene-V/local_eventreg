@@ -82,5 +82,25 @@ function xmldb_local_eventreg_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113003, 'local', 'eventreg');
     }
 
+    if ($oldversion < 2026113010) {
+        // Speakers: role and contributions of a registration, title of their certificate.
+        $table = new xmldb_table('local_eventreg_regs');
+        $fields = [
+            new xmldb_field('role', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'participant', 'status'),
+            new xmldb_field('contributions', XMLDB_TYPE_TEXT, null, null, null, null, null, 'role'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        $table = new xmldb_table('local_eventreg_events');
+        $field = new xmldb_field('speakertitle', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'certemail');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026113010, 'local', 'eventreg');
+    }
+
     return true;
 }

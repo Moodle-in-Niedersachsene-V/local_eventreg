@@ -167,6 +167,12 @@ class event_form extends \moodleform {
         $mform->setType('certtopicseditor', PARAM_RAW);
         $mform->addHelpButton('certtopicseditor', 'certtopics', 'local_eventreg');
         $mform->hideIf('certtopicseditor', 'certenabled', 'notchecked');
+        $mform->addElement('text', 'speakertitle', get_string('speakertitle', 'local_eventreg'), ['size' => 60]);
+        $mform->setType('speakertitle', PARAM_TEXT);
+        $mform->addRule('speakertitle', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
+        $mform->setDefault('speakertitle', get_string('speakertitle_default', 'local_eventreg'));
+        $mform->addHelpButton('speakertitle', 'speakertitle', 'local_eventreg');
+        $mform->hideIf('speakertitle', 'certenabled', 'notchecked');
         $mform->addElement(
             'advcheckbox',
             'certemail',

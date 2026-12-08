@@ -57,6 +57,22 @@ if ($form->is_cancelled()) {
 }
 if ($data = $form->get_data()) {
     registration_manager::update_address($event, $registration, $data);
+    $role = $data->role === registration_manager::ROLE_SPEAKER
+        ? registration_manager::ROLE_SPEAKER : registration_manager::ROLE_PARTICIPANT;
+    if ($role !== $registration->role || $role === registration_manager::ROLE_SPEAKER) {
+        registration_manager::set_role($event, $registration, $role, (string) ($data->contributions ?? ''));
+        if (
+            $role === registration_manager::ROLE_SPEAKER && $event->paid
+                && \local_eventreg\local\billing::invoice_info($event, $userid)->invoice
+        ) {
+            redirect(
+                $returnurl,
+                get_string('speakerpaidinvoice', 'local_eventreg', fullname($user)),
+                null,
+                \core\output\notification::NOTIFY_WARNING
+            );
+        }
+    }
     if ($event->paid && ($data->recipienttype ?? '') === 'organisation') {
         registration_manager::set_institution($userid, $data->organisation ?? '');
     }

@@ -47,6 +47,20 @@ class editreg_form extends \moodleform {
         $mform->setType('note', PARAM_TEXT);
         $mform->addRule('note', null, 'maxlength', 255, 'client');
 
+        $roles = [];
+        foreach (
+            [\local_eventreg\local\registration_manager::ROLE_PARTICIPANT,
+                \local_eventreg\local\registration_manager::ROLE_SPEAKER] as $role
+        ) {
+            $roles[$role] = get_string('role:' . $role, 'local_eventreg');
+        }
+        $mform->addElement('select', 'role', get_string('regrole', 'local_eventreg'), $roles);
+        $mform->addHelpButton('role', 'regrole', 'local_eventreg');
+        $mform->addElement('textarea', 'contributions', get_string('contributions', 'local_eventreg'), ['rows' => 4, 'cols' => 60]);
+        $mform->setType('contributions', PARAM_TEXT);
+        $mform->addHelpButton('contributions', 'contributions', 'local_eventreg');
+        $mform->hideIf('contributions', 'role', 'neq', \local_eventreg\local\registration_manager::ROLE_SPEAKER);
+
         if ($event->paid) {
             $mform->addElement('header', 'invoice', get_string('section:invoice', 'local_eventreg'));
             $mform->setExpanded('invoice');

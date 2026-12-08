@@ -75,6 +75,13 @@ if ($hassiteconfig || has_capability('local/eventreg:manageevents', context_syst
             PARAM_TEXT
         ));
         $page->add(new admin_setting_configtext(
+            'local_eventreg/speakergroupname',
+            new lang_string('speakergroupname', 'local_eventreg'),
+            new lang_string('speakergroupname_desc', 'local_eventreg'),
+            get_string('speakergroupname_default', 'local_eventreg'),
+            PARAM_TEXT
+        ));
+        $page->add(new admin_setting_configtext(
             'local_eventreg/privacyurl',
             new lang_string('privacyurl', 'local_eventreg'),
             new lang_string('privacyurl_desc', 'local_eventreg'),

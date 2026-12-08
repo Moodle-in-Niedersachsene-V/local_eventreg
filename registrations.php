@@ -52,7 +52,7 @@ $event = event_manager::get_by_course($course->id);
 if (!$event) {
     throw new moodle_exception('error:noevent', 'local_eventreg');
 }
-if (!in_array($status, ['active', 'registered', 'waitlist', 'cancelled', 'all'], true)) {
+if (!in_array($status, ['active', 'registered', 'speaker', 'waitlist', 'cancelled', 'all'], true)) {
     $status = 'active';
 }
 
@@ -316,20 +316,25 @@ $invoices = $event->paid ? billing::invoice_overview($event) : [];
 $certificates = $event->certenabled ? issue_manager::get_all((int) $event->id) : [];
 
 $counts = ['registered' => 0, 'waitlist' => 0, 'cancelled' => 0, 'attended' => 0, 'paid' => 0, 'invoices' => 0,
-    'pending' => 0, 'pendingwait' => 0];
+    'pending' => 0, 'pendingwait' => 0, 'speakers' => 0];
 $waitpos = 0;
 $rows = [];
 foreach ($registrations as $registration) {
-    $counts[$registration->status] = ($counts[$registration->status] ?? 0) + 1;
+    $isspeaker = $registration->role === registration_manager::ROLE_SPEAKER;
     $active = $registration->status === registration_manager::STATUS_REGISTERED;
+    if ($active && $isspeaker) {
+        $counts['speakers']++;
+    } else {
+        $counts[$registration->status] = ($counts[$registration->status] ?? 0) + 1;
+    }
     $info = $invoices[(int) $registration->userid] ?? null;
-    if ($active && $registration->attended) {
+    if ($active && !$isspeaker && $registration->attended) {
         $counts['attended']++;
     }
-    if ($active && $info && $info->payment) {
+    if ($active && !$isspeaker && $info && $info->payment) {
         $counts['paid']++;
     }
-    if ($active && $info && $info->invoice) {
+    if ($active && !$isspeaker && $info && $info->invoice) {
         $counts['invoices']++;
     }
     $position = 0;
@@ -339,6 +344,8 @@ foreach ($registrations as $registration) {
     }
     $show = match ($status) {
         'active' => $registration->status !== registration_manager::STATUS_CANCELLED,
+        'speaker' => $active && $isspeaker,
+        'registered' => $active && !$isspeaker,
         'all' => true,
         default => $registration->status === $status,
     };
@@ -375,6 +382,7 @@ if ($download === 'csv') {
         'email' => get_string('email'),
         'institution' => get_string('institution'),
         'status' => get_string('status', 'local_eventreg'),
+        'contributions' => get_string('contributions', 'local_eventreg'),
         'registered' => get_string('registeredon', 'local_eventreg'),
         'note' => get_string('note', 'local_eventreg'),
     ];
@@ -404,6 +412,7 @@ if ($download === 'csv') {
             'email' => $row->email,
             'institution' => $row->institution,
             'status' => registration_text::status($row),
+            'contributions' => (string) $row->contributions,
             'registered' => userdate($row->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
             'note' => $row->note,
         ];
@@ -448,6 +457,7 @@ if ($event->paid && !issuer::is_complete()) {
 // Statistics.
 $stats = [
     get_string('stat:registered', 'local_eventreg') => $counts['registered'] . ($event->maxseats ? ' / ' . $event->maxseats : ''),
+    get_string('stat:speakers', 'local_eventreg') => $counts['speakers'],
     get_string('stat:waitlist', 'local_eventreg') => $counts['waitlist'],
     get_string('stat:pending', 'local_eventreg') => $counts['pending'] + $counts['pendingwait'],
     get_string('stat:cancelled', 'local_eventreg') => $counts['cancelled'],
@@ -482,6 +492,11 @@ $links = [
         ['class' => 'btn btn-secondary']
     ),
     html_writer::link(
+        new moodle_url('/local/eventreg/addspeaker.php', ['courseid' => $course->id]),
+        get_string('addspeaker', 'local_eventreg'),
+        ['class' => 'btn btn-secondary']
+    ),
+    html_writer::link(
         new moodle_url($url, ['download' => 'csv']),
         get_string('exportcsv', 'local_eventreg'),
         ['class' => 'btn btn-secondary']
@@ -505,6 +520,11 @@ if ($event->certenabled) {
         get_string('previewcertificate', 'local_eventreg'),
         ['class' => 'btn btn-secondary', 'target' => '_blank']
     );
+    $links[] = html_writer::link(
+        new moodle_url('/local/eventreg/preview.php', ['id' => $event->id, 'type' => 'speaker']),
+        get_string('previewspeaker', 'local_eventreg'),
+        ['class' => 'btn btn-secondary', 'target' => '_blank']
+    );
 }
 if (has_capability('local/eventreg:manageevents', context_system::instance())) {
     $links[] = html_writer::link(
@@ -516,7 +536,7 @@ if (has_capability('local/eventreg:manageevents', context_system::instance())) {
 echo html_writer::div(implode(' ', $links), 'mb-3 d-flex flex-wrap gap-2');
 
 $options = [];
-foreach (['active', 'registered', 'waitlist', 'cancelled', 'all'] as $key) {
+foreach (['active', 'registered', 'speaker', 'waitlist', 'cancelled', 'all'] as $key) {
     $options[$key] = get_string('filter:' . $key, 'local_eventreg');
 }
 $select = new single_select(
@@ -568,6 +588,9 @@ foreach ($rows as $row) {
         new moodle_url('/user/view.php', ['id' => $row->userid, 'course' => $course->id]),
         s(fullname($row))
     ) . html_writer::div(s($row->email), 'small text-muted');
+    if ($row->role === registration_manager::ROLE_SPEAKER && (string) $row->contributions !== '') {
+        $name .= html_writer::div(nl2br(s($row->contributions)), 'small');
+    }
     $cells = [
         html_writer::checkbox('userids[]', $row->userid, false, '', ['class' => 'local-eventreg-select',
             'aria-label' => fullname($row), 'data-action' => 'toggle', 'data-togglegroup' => 'local-eventreg-regs',
@@ -578,7 +601,10 @@ foreach ($rows as $row) {
     ];
     $actions = [html_writer::link(new moodle_url('/local/eventreg/editreg.php', ['courseid' => $course->id,
         'userid' => $row->userid]), $OUTPUT->pix_icon('t/edit', get_string('editregistration', 'local_eventreg')))];
-    if ($event->paid) {
+    $noinvoices = !$row->invoiceinfo || (!$row->invoiceinfo->invoice && !$row->invoiceinfo->cancelled);
+    if ($event->paid && $row->role === registration_manager::ROLE_SPEAKER && $noinvoices) {
+        array_push($cells, '–', '–', '–', '–');
+    } else if ($event->paid) {
         $info = $row->invoiceinfo;
         $invoicecell = '-';
         if ($info && $info->invoice) {

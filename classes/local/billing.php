@@ -75,6 +75,9 @@ class billing {
      * @return stdClass|null Invoice record, null if none was issued.
      */
     public static function issue_invoice(stdClass $event, stdClass $registration, bool $send = true): ?stdClass {
+        if (($registration->role ?? '') === registration_manager::ROLE_SPEAKER) {
+            return null;
+        }
         if (!$event->paid || !self::has_address($registration) || !issuer::is_complete()) {
             return null;
         }

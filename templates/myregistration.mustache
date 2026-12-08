@@ -20,14 +20,14 @@
     Own registration of the user with invoice status and self-cancellation.
 
     Context variables required for this template:
-    * isregistered, iswaiting, position, registeredon, courseurl
+    * isregistered, iswaiting, position, registeredon, courseurl, isspeaker, contributions
     * cancancel, cancelurl, canceluntil
     * hasinvoice, invoicenumber, invoicepaid, invoiceurl, invoicepending
     * certenabled, certready, certurl, sesskey
 
     Example context (json):
     {
-        "isregistered": true, "registeredon": "30/11/26, 10:15", "courseurl": "#",
+        "isregistered": true, "isspeaker": false, "hascontributions": false, "contributions": [], "registeredon": "30/11/26, 10:15", "courseurl": "#",
         "cancancel": true, "cancelurl": "#", "canceluntil": "26/02/27, 23:59",
         "hasinvoice": true, "invoicenumber": "2026-0042", "invoicepaid": false, "invoiceurl": "#",
         "certenabled": true, "certready": true, "certurl": "#", "sesskey": "abc"
@@ -36,9 +36,16 @@
 <div class="card mb-4">
     <div class="card-body">
         <h3 class="h4">{{#str}}myregistration, local_eventreg{{/str}}</h3>
+        {{#isspeaker}}
+            <div class="alert alert-success">{{#pix}}i/checked, core{{/pix}}{{#str}}status:speaker, local_eventreg{{/str}}
+                {{#hascontributions}}<ul class="mb-0 mt-1">{{#contributions}}<li>{{text}}</li>{{/contributions}}</ul>{{/hascontributions}}
+            </div>
+        {{/isspeaker}}
+        {{^isspeaker}}
         {{#isregistered}}
             <div class="alert alert-success">{{#pix}}i/checked, core{{/pix}}{{#str}}status:registeredon, local_eventreg, {{registeredon}}{{/str}}</div>
         {{/isregistered}}
+        {{/isspeaker}}
         {{#iswaiting}}
             <div class="alert alert-warning">{{#str}}status:waitlistinfo, local_eventreg, {{position}}{{/str}}</div>
         {{/iswaiting}}
@@ -66,7 +73,10 @@
                     <button type="submit" class="btn btn-primary btn-sm mt-1">{{#str}}cert:downloadcertificate, local_eventreg{{/str}}</button>
                 </form>
                 {{/certready}}
-                {{^certready}}{{#str}}step:certificate_desc, local_eventreg{{/str}}{{/certready}}
+                {{^certready}}
+                    {{#isspeaker}}{{#str}}step:certificate_speaker, local_eventreg{{/str}}{{/isspeaker}}
+                    {{^isspeaker}}{{#str}}step:certificate_desc, local_eventreg{{/str}}{{/isspeaker}}
+                {{/certready}}
             </li>
             {{/certenabled}}
         </ol>
@@ -74,8 +84,8 @@
             <a href="{{cancelurl}}" class="btn btn-outline-danger">{{#str}}cancelregistration, local_eventreg{{/str}}</a>
             <span class="small text-muted ms-2">{{#str}}canceluntil, local_eventreg, {{canceluntil}}{{/str}}</span>
         {{/cancancel}}
-        {{^cancancel}}
+        {{^cancancel}}{{^isspeaker}}
             <p class="small text-muted mb-0">{{#str}}nocancel, local_eventreg{{/str}}</p>
-        {{/cancancel}}
+        {{/isspeaker}}{{/cancancel}}
     </div>
 </div>

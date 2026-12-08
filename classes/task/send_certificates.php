@@ -34,17 +34,26 @@ class send_certificates extends \core\task\adhoc_task {
      * @param int $eventid Event id.
      * @param int[] $userids Users, empty for all registered participants.
      * @param bool $force Send again even if the certificate was already sent.
+     * @param int $runtime Earliest time to run, 0 for now.
      * @return void
      */
-    public static function queue(int $eventid, array $userids, bool $force): void {
+    public static function queue(int $eventid, array $userids, bool $force, int $runtime = 0): void {
         $task = new self();
+        if ($runtime > 0) {
+            $task->set_next_run_time(max($runtime, time()));
+        }
         $task->set_custom_data([
             'eventid' => $eventid,
             'userids' => array_values(array_unique(array_map('intval', $userids))),
             'force' => $force,
         ]);
         $task->set_component('local_eventreg');
-        \core\task\manager::queue_adhoc_task($task, true);
+        if ($runtime > 0) {
+            // Speaker certificates wait for the day of the event; a changed date moves the task.
+            \core\task\manager::reschedule_or_queue_adhoc_task($task);
+        } else {
+            \core\task\manager::queue_adhoc_task($task, true);
+        }
     }
 
     /**

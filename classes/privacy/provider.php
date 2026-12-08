@@ -50,6 +50,8 @@ class provider implements
         $collection->add_database_table('local_eventreg_regs', [
             'userid' => 'privacy:metadata:regs:userid',
             'status' => 'privacy:metadata:regs:status',
+            'role' => 'privacy:metadata:regs:role',
+            'contributions' => 'privacy:metadata:regs:contributions',
             'note' => 'privacy:metadata:regs:note',
             'recipienttype' => 'privacy:metadata:regs:recipienttype',
             'organisation' => 'privacy:metadata:regs:organisation',
@@ -176,6 +178,8 @@ class provider implements
             if ($registration) {
                 writer::with_context($context)->export_data($base, (object) [
                     'status' => $registration->status,
+                    'role' => $registration->role,
+                    'contributions' => (string) $registration->contributions,
                     'note' => $registration->note,
                     'recipienttype' => $registration->recipienttype,
                     'organisation' => $registration->organisation,

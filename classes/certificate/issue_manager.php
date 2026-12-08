@@ -56,6 +56,10 @@ class issue_manager {
         if (!$registration || $registration->status !== registration_manager::STATUS_REGISTERED) {
             return false;
         }
+        if (($registration->role ?? '') === registration_manager::ROLE_SPEAKER) {
+            // Speakers receive their certificate from the day of the event without confirmation.
+            return $registration->attended > 0 || \local_eventreg\local\event_manager::attendance_open($event, time());
+        }
         return $registration->attended > 0 || self::course_completed((int) $event->courseid, $userid);
     }
 

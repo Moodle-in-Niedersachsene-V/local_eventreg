@@ -78,6 +78,7 @@ class certificate_pdf {
      * @param stdClass $issue Issue record.
      * @param \context $context Course context.
      * @param bool $preview Print a watermark that marks the PDF as preview.
+     * @param stdClass|null $registration Registration with role and contributions; read from the database if null.
      * @return string PDF content.
      */
     public static function build(
@@ -86,13 +87,16 @@ class certificate_pdf {
         stdClass $user,
         stdClass $issue,
         \context $context,
-        bool $preview = false
+        bool $preview = false,
+        ?stdClass $registration = null
     ): string {
         global $CFG, $SITE;
         require_once($CFG->libdir . '/pdflib.php');
 
+        $registration = $registration ?? \local_eventreg\local\registration_manager::get((int) $event->id, (int) $user->id);
+        $speaker = $registration && ($registration->role ?? '') === \local_eventreg\local\registration_manager::ROLE_SPEAKER;
         $plain = ['context' => $context, 'escape' => false];
-        $title = self::title($event, $context);
+        $title = self::title($event, $context, $speaker);
         $width = self::PAGE_WIDTH - 2 * self::MARGIN;
 
         $pdf = new \pdf('P', 'mm', 'A4');
@@ -120,7 +124,7 @@ class certificate_pdf {
         $pdf->MultiCell($width, 0, fullname($user), 0, 'C');
         $pdf->Ln(5);
         $pdf->SetFont(self::FONT, '', 13);
-        $pdf->MultiCell($width, 0, get_string('cert:pdf:between', 'local_eventreg'), 0, 'C');
+        $pdf->MultiCell($width, 0, get_string($speaker ? 'cert:pdf:betweenspeaker' : 'cert:pdf:between', 'local_eventreg'), 0, 'C');
         $pdf->Ln(4);
         $pdf->SetFont(self::FONT, 'B', 17);
         $pdf->MultiCell($width, 0, format_string($course->fullname, true, $plain), 0, 'C');
@@ -132,10 +136,23 @@ class certificate_pdf {
         }
         $pdf->Ln(4);
         $pdf->SetFont(self::FONT, '', 13);
-        $pdf->MultiCell($width, 0, get_string('cert:pdf:after', 'local_eventreg'), 0, 'C');
+        $pdf->MultiCell($width, 0, get_string($speaker ? 'cert:pdf:afterspeaker' : 'cert:pdf:after', 'local_eventreg'), 0, 'C');
         $pdf->Ln(10);
 
-        if ($event->certscope !== '') {
+        if ($speaker) {
+            $contributions = array_filter(explode("\n", (string) ($registration->contributions ?? '')), 'strlen');
+            if ($contributions) {
+                $pdf->SetFont(self::FONT, 'B', 12);
+                $pdf->MultiCell($width, 0, get_string('cert:pdf:contributions', 'local_eventreg'), 0, 'L');
+                $pdf->Ln(1);
+                $pdf->SetFont(self::FONT, '', 11);
+                $items = '';
+                foreach ($contributions as $contribution) {
+                    $items .= '<li>' . s($contribution) . '</li>';
+                }
+                $pdf->writeHTML('<ul>' . $items . '</ul>', true, false, true, false, '');
+            }
+        } else if ($event->certscope !== '') {
             $pdf->SetFont(self::FONT, 'B', 12);
             $pdf->MultiCell(
                 $width,
@@ -147,7 +164,11 @@ class certificate_pdf {
             $pdf->Ln(6);
         }
 
-        $topics = self::clean_topics(format_text($event->certtopics ?? '', $event->certtopicsformat, ['context' => $context]));
+        $topics = $speaker ? '' : self::clean_topics(format_text(
+            $event->certtopics ?? '',
+            $event->certtopicsformat,
+            ['context' => $context]
+        ));
         if ($topics !== '') {
             $pdf->SetFont(self::FONT, 'B', 12);
             $pdf->MultiCell($width, 0, get_string('cert:pdf:topics', 'local_eventreg'), 0, 'L');
@@ -172,14 +193,26 @@ class certificate_pdf {
      * @param stdClass $course Course record.
      * @param stdClass $user User who requests the preview.
      * @param \context $context Course context.
+     * @param bool $speaker Preview of the certificate for speakers.
      * @return string PDF content.
      */
-    public static function build_preview(stdClass $event, stdClass $course, stdClass $user, \context $context): string {
+    public static function build_preview(
+        stdClass $event,
+        stdClass $course,
+        stdClass $user,
+        \context $context,
+        bool $speaker = false
+    ): string {
         $issue = (object) [
             'code' => str_repeat('X', issue_manager::CODE_LENGTH),
             'timecreated' => time(),
         ];
-        return self::build($event, $course, $user, $issue, $context, true);
+        $registration = (object) [
+            'role' => $speaker ? \local_eventreg\local\registration_manager::ROLE_SPEAKER
+                : \local_eventreg\local\registration_manager::ROLE_PARTICIPANT,
+            'contributions' => $speaker ? get_string('cert:samplecontributions', 'local_eventreg') : '',
+        ];
+        return self::build($event, $course, $user, $issue, $context, true, $registration);
     }
 
     /**
@@ -190,7 +223,13 @@ class certificate_pdf {
      * @return string File name.
      */
     public static function filename(stdClass $event, stdClass $user): string {
-        $title = $event->certtitle !== '' ? $event->certtitle : get_string('cert:defaultcerttitle', 'local_eventreg');
+        $registration = \local_eventreg\local\registration_manager::get((int) $event->id, (int) $user->id);
+        if ($registration && ($registration->role ?? '') === \local_eventreg\local\registration_manager::ROLE_SPEAKER) {
+            $title = trim((string) ($event->speakertitle ?? '')) !== '' ? $event->speakertitle
+                : get_string('speakertitle_default', 'local_eventreg');
+        } else {
+            $title = $event->certtitle !== '' ? $event->certtitle : get_string('cert:defaultcerttitle', 'local_eventreg');
+        }
         return clean_filename(format_string($title, true, ['escape' => false]) . ' ' . fullname($user) . '.pdf');
     }
 
@@ -214,9 +253,15 @@ class certificate_pdf {
      *
      * @param stdClass $event Event record.
      * @param \context $context Course context.
+     * @param bool $speaker Title of the certificate for speakers.
      * @return string Title.
      */
-    private static function title(stdClass $event, \context $context): string {
+    private static function title(stdClass $event, \context $context, bool $speaker = false): string {
+        if ($speaker) {
+            $title = trim((string) ($event->speakertitle ?? ''));
+            return $title === '' ? get_string('speakertitle_default', 'local_eventreg')
+                : format_string($title, true, ['context' => $context, 'escape' => false]);
+        }
         if ($event->certtitle === '') {
             return get_string('cert:defaultcerttitle', 'local_eventreg');
         }

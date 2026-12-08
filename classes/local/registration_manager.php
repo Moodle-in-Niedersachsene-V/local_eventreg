@@ -35,6 +35,12 @@ class registration_manager {
     /** @var string Cancelled by the participant or the organisers. */
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** @var string Role of an ordinary participant. */
+    public const ROLE_PARTICIPANT = 'participant';
+
+    /** @var string Role of a speaker: no seat, no invoice, own group and certificate. */
+    public const ROLE_SPEAKER = 'speaker';
+
     /** @var string Signed up with a new account that is not confirmed yet; a seat is reserved for some hours. */
     public const STATUS_PENDING = 'pending';
 
@@ -64,9 +70,10 @@ class registration_manager {
         // Seats reserved for new accounts that wait for the confirmation by email count as taken.
         return $DB->count_records_select(
             'local_eventreg_regs',
-            'eventid = :eventid AND (status = :registered OR (status = :pending AND timecreated > :since))',
+            'eventid = :eventid AND role <> :speaker AND (status = :registered OR (status = :pending AND timecreated > :since))',
             [
                 'eventid' => $eventid,
+                'speaker' => self::ROLE_SPEAKER,
                 'registered' => self::STATUS_REGISTERED,
                 'pending' => self::STATUS_PENDING,
                 'since' => time() - self::pending_seconds(),
@@ -160,6 +167,8 @@ class registration_manager {
                 'eventid' => (int) $event->id,
                 'userid' => $userid,
                 'status' => $status,
+                'role' => self::ROLE_PARTICIPANT,
+                'contributions' => null,
                 'note' => self::clean($data->note ?? ''),
                 'attended' => 0,
                 'attendedby' => 0,
@@ -194,6 +203,136 @@ class registration_manager {
     }
 
     /**
+     * Adds a speaker, or turns an existing registration into one.
+     *
+     * Speakers take no seat and get no invoice; an open invoice of a former participant is
+     * cancelled. They are enrolled and put into the group of the speakers.
+     *
+     * @param stdClass $event Event record.
+     * @param int $userid User id.
+     * @param string $contributions Talks and workshops, one per line.
+     * @return stdClass Registration record.
+     */
+    public static function add_speaker(stdClass $event, int $userid, string $contributions): stdClass {
+        global $DB;
+
+        $now = time();
+        $existing = self::get((int) $event->id, $userid);
+        $wasparticipant = $existing && $existing->role !== self::ROLE_SPEAKER
+            && $existing->status === self::STATUS_REGISTERED;
+        $record = $existing ?: (object) [
+            'eventid' => (int) $event->id,
+            'userid' => $userid,
+            'note' => '',
+            'recipienttype' => '',
+            'organisation' => '',
+            'recipientname' => '',
+            'street' => '',
+            'postcode' => '',
+            'city' => '',
+            'reference' => '',
+            'attended' => 0,
+            'attendedby' => 0,
+            'timecreated' => $now,
+            'timecancelled' => 0,
+        ];
+        $record->status = self::STATUS_REGISTERED;
+        $record->role = self::ROLE_SPEAKER;
+        $record->contributions = self::clean_contributions($contributions);
+        $record->timemodified = $now;
+        $record->timecancelled = 0;
+        if ($existing) {
+            $DB->update_record('local_eventreg_regs', $record);
+        } else {
+            $record->id = $DB->insert_record('local_eventreg_regs', $record);
+        }
+        self::enrol($event, $userid, true);
+        billing::cancel_invoice($event, $userid);
+        if ($wasparticipant) {
+            // The seat of the former participant is free now.
+            self::promote_waitlist($event);
+        }
+        self::queue_speaker_certificates($event, [$userid]);
+        \local_eventreg\event\registration_created::create([
+            'context' => \context_course::instance($event->courseid),
+            'objectid' => $record->id,
+            'relateduserid' => $userid,
+            'other' => ['status' => $record->status],
+        ])->trigger();
+        return $record;
+    }
+
+    /**
+     * Turns a speaker back into a participant, or changes the contributions of a speaker.
+     *
+     * @param stdClass $event Event record.
+     * @param stdClass $registration Registration record, updated in place.
+     * @param string $role New role.
+     * @param string $contributions Talks and workshops, one per line.
+     * @return void
+     */
+    public static function set_role(stdClass $event, stdClass $registration, string $role, string $contributions): void {
+        global $DB;
+
+        if ($role === self::ROLE_SPEAKER) {
+            if ($registration->role !== self::ROLE_SPEAKER || $registration->status !== self::STATUS_REGISTERED) {
+                self::add_speaker($event, (int) $registration->userid, $contributions);
+                foreach ((array) self::get((int) $event->id, (int) $registration->userid) as $field => $value) {
+                    $registration->$field = $value;
+                }
+                return;
+            }
+            $registration->contributions = self::clean_contributions($contributions);
+        } else {
+            if ($registration->role === self::ROLE_SPEAKER && $registration->status === self::STATUS_REGISTERED) {
+                self::enrol($event, (int) $registration->userid, false);
+            }
+            $registration->role = self::ROLE_PARTICIPANT;
+        }
+        $registration->timemodified = time();
+        $DB->update_record('local_eventreg_regs', $registration);
+    }
+
+    /**
+     * Queues the certificates of speakers for the day of the event, if the event sends certificates.
+     *
+     * @param stdClass $event Event record.
+     * @param int[] $userids Speakers, empty for all speakers of the event.
+     * @return void
+     */
+    public static function queue_speaker_certificates(stdClass $event, array $userids = []): void {
+        global $DB;
+
+        if (empty($event->certenabled) || empty($event->certemail) || !$event->eventstart) {
+            return;
+        }
+        if (!$userids) {
+            $userids = $DB->get_fieldset_select(
+                'local_eventreg_regs',
+                'userid',
+                'eventid = :eventid AND role = :speaker AND status = :registered',
+                ['eventid' => $event->id, 'speaker' => self::ROLE_SPEAKER, 'registered' => self::STATUS_REGISTERED]
+            );
+        }
+        if ($userids) {
+            $runtime = max(time(), usergetmidnight((int) $event->eventstart));
+            \local_eventreg\task\send_certificates::queue((int) $event->id, $userids, false, $runtime);
+        }
+    }
+
+    /**
+     * Cleans the contributions of a speaker: plain text, one per line, without empty lines.
+     *
+     * @param string $contributions Input.
+     * @return string Cleaned text.
+     */
+    public static function clean_contributions(string $contributions): string {
+        $lines = preg_split('/\R/u', $contributions) ?: [];
+        $lines = array_filter(array_map(fn($line) => \core_text::substr(self::clean($line), 0, 255), $lines), 'strlen');
+        return implode("\n", array_slice($lines, 0, 20));
+    }
+
+    /**
      * Stores the registration of a new account that still has to be confirmed by email.
      *
      * A seat is reserved for some hours if one is free; otherwise the registration goes to the
@@ -225,6 +364,8 @@ class registration_manager {
                 'eventid' => (int) $event->id,
                 'userid' => $userid,
                 'status' => $status,
+                'role' => self::ROLE_PARTICIPANT,
+                'contributions' => null,
                 'note' => self::clean($data->note ?? ''),
                 'attended' => 0,
                 'attendedby' => 0,
@@ -486,6 +627,8 @@ class registration_manager {
             'eventid' => (int) $event->id,
             'userid' => $userid,
             'status' => self::STATUS_REGISTERED,
+            'role' => self::ROLE_PARTICIPANT,
+            'contributions' => null,
             'note' => '',
             'attended' => 0,
             'attendedby' => 0,
@@ -619,13 +762,16 @@ class registration_manager {
      * @param int $userid User id.
      * @return void
      */
-    public static function enrol(stdClass $event, int $userid): void {
+    public static function enrol(stdClass $event, int $userid, bool $speaker = false): void {
         global $CFG;
         require_once($CFG->dirroot . '/group/lib.php');
 
         [$plugin, $instance] = self::manual_instance($event);
         $plugin->enrol_user($instance, $userid, event_manager::role($event), 0, 0, ENROL_USER_ACTIVE);
-        groups_add_member(event_manager::ensure_group($event), $userid);
+        $participants = event_manager::ensure_group($event);
+        $speakers = event_manager::speaker_group($event);
+        groups_add_member($speaker ? $speakers : $participants, $userid);
+        groups_remove_member($speaker ? $participants : $speakers, $userid);
     }
 
     /**
